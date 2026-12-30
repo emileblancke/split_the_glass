@@ -9,11 +9,13 @@ import {
   useLeaveGroup,
   useMyId,
   usePrefetchLeaderboard,
+  useRemoveGlass,
   useSplits,
 } from "@/api/queries"
 import type { Glass, Group } from "@/api/types"
 import { Avatar } from "@/components/Avatar"
 import { Card } from "@/components/Card"
+import { AskFirst, Question } from "@/components/Confirm"
 import { SplitLink } from "@/components/SplitLink"
 import { Empty, Failed, FormError, Loading } from "@/components/States"
 import { BackLink, TopBar } from "@/components/TopBar"
@@ -118,12 +120,16 @@ function Standings({ group }: { group: Group }) {
   if (board.isPending) return <div className="skeleton" />
   if (board.isError) return <FormError error={board.error} />
 
-  const brands = brandsOf(group)
+  // Ook een merk waarvan het glas gewist is, telt nog mee.
+  const brands = new Set([
+    ...brandsOf(group),
+    ...board.data.brands.map(({ brand }) => brand),
+  ])
   if (board.data.total.length === 0) {
     return (
       <Empty title="Nog geen scores">
         <p>
-          {brands.length === 0
+          {brands.size === 0
             ? "Voeg eerst een glas toe en trek er een lijn op. Daarna kan iedereen spelen."
             : "Neem een slok, maak een foto en zet als eerste een score neer."}
         </p>
@@ -141,7 +147,7 @@ function Standings({ group }: { group: Group }) {
               <Player
                 group={group}
                 userId={entry.user_id}
-                detail={`${entry.brands_played} van ${brands.length} merken`}
+                detail={`${entry.brands_played} van ${brands.size} merken`}
               />
               <span className="row__score">{formatScore(entry.score)}</span>
             </li>
@@ -200,16 +206,50 @@ function Glasses({ group }: { group: Group }) {
         </Link>
       </li>
       {group.glasses.map((glass) => (
-        <li key={glass.id} className="card">
-          <GlassPhoto glass={glass} />
-          <div className="glasses__text">
-            <h2>{glass.brand}</h2>
-            <p>Lijn op {formatScore(glass.line * 100)}%</p>
-            <p>door {memberOf(group, glass.added_by).name}</p>
-          </div>
-        </li>
+        <GlassTile key={glass.id} group={group} glass={glass} />
       ))}
     </ul>
+  )
+}
+
+function GlassTile({ group, glass }: { group: Group; glass: Glass }) {
+  const [asking, setAsking] = useState(false)
+  const remove = useRemoveGlass(group.id)
+  const mine = glass.added_by === useMyId()
+  if (asking)
+    return (
+      <li className="glasses__ask">
+        <Question
+          title={`Glas van ${glass.brand} wissen?`}
+          keep="Behouden"
+          confirm="Wissen"
+          action={remove}
+          onKeep={() => setAsking(false)}
+          onConfirm={() => remove.mutate(glass.id)}
+        >
+          De foto verdwijnt voor iedereen in de groep. Scores met dit glas blijven staan.
+        </Question>
+      </li>
+    )
+  return (
+    <li className="card">
+      <GlassPhoto glass={glass} />
+      <div className="glasses__text">
+        <h2>{glass.brand}</h2>
+        <p>Lijn op {formatScore(glass.line * 100)}%</p>
+        <p>door {memberOf(group, glass.added_by).name}</p>
+      </div>
+      {mine && (
+        <button
+          type="button"
+          className="btn btn--small btn--quiet btn--muted glasses__erase"
+          aria-label={`Wis het glas van ${glass.brand}`}
+          onClick={() => setAsking(true)}
+        >
+          Wissen
+        </button>
+      )}
+    </li>
   )
 }
 
@@ -348,39 +388,23 @@ function AddMembers({ group }: { group: Group }) {
 }
 
 function LeaveGroup({ group }: { group: Group }) {
-  const [asking, setAsking] = useState(false)
   const leave = useLeaveGroup(group.id)
   const navigate = useNavigate()
-  if (!asking) {
-    return (
-      <button type="button" className="btn btn--quiet" onClick={() => setAsking(true)}>
-        Groep verlaten
-      </button>
-    )
-  }
+  const last = group.members.length === 1
   return (
-    <div className="card card--pad" role="alertdialog" aria-labelledby="leave">
-      <h2 id="leave">{group.name} verlaten?</h2>
-      <p>
-        Je scores blijven in de groep. Een lid moet je opnieuw toevoegen als je terug
-        wilt.
-      </p>
-      <FormError error={leave.error} />
-      <div className="buttons">
-        <button type="button" className="btn" onClick={() => setAsking(false)}>
-          Blijven
-        </button>
-        <button
-          type="button"
-          className="btn btn--danger"
-          disabled={leave.isPending}
-          onClick={() =>
-            leave.mutate(undefined, { onSuccess: () => navigate({ to: "/groepen" }) })
-          }
-        >
-          Verlaten
-        </button>
-      </div>
-    </div>
+    <AskFirst
+      button="Groep verlaten"
+      title={`${group.name} verlaten?`}
+      keep="Blijven"
+      confirm="Verlaten"
+      action={leave}
+      onConfirm={() =>
+        leave.mutate(undefined, { onSuccess: () => navigate({ to: "/groepen" }) })
+      }
+    >
+      {last
+        ? "Je bent het laatste lid. De groep verdwijnt met alle foto's en scores."
+        : "Je scores blijven in de groep. Een lid moet je opnieuw toevoegen als je terug wilt."}
+    </AskFirst>
   )
 }

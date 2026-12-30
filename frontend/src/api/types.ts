@@ -50,7 +50,6 @@ export interface Group {
 export interface Split extends GlassEdges {
   id: string
   group_id: string
-  glass_id: string
   user_id: string
   brand: string
   line: number
@@ -104,6 +103,8 @@ export interface Api {
   changeCode(): Promise<Me>
   setPhoto(photo: Blob): Promise<Me>
   removePhoto(): Promise<Me>
+  /** Wist ook al je splits, glazen en foto's. */
+  deleteAccount(password: string): Promise<void>
 
   friends(): Promise<User[]>
   findByCode(code: string): Promise<User>
@@ -117,9 +118,11 @@ export interface Api {
   leaveGroup(groupId: string): Promise<void>
 
   addGlass(groupId: string, glass: NewGlass): Promise<Glass>
+  removeGlass(groupId: string, glassId: string): Promise<void>
   splits(groupId: string, before?: string): Promise<SplitPage>
   split(groupId: string, splitId: string): Promise<Split>
   addSplit(groupId: string, split: NewSplit): Promise<Split>
+  removeSplit(groupId: string, splitId: string): Promise<void>
   leaderboard(groupId: string): Promise<Leaderboard>
   /** Je eigen splits uit al je groepen, de beste eerst. */
   bestSplits(): Promise<BestSplit[]>

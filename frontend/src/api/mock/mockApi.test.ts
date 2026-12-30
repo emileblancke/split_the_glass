@@ -182,3 +182,44 @@ describe("glazen en splits", () => {
     ])
   })
 })
+
+describe("wissen", () => {
+  const photo = new Blob(["x"], { type: "image/jpeg" })
+  const edges = { top: 0.16, bottom: 0.86, photo }
+
+  it("wist een glas, maar laat de scores ermee staan", async () => {
+    await api.register(EMILE)
+    const { id } = await api.createGroup({ name: "Vrijdag", member_ids: [] })
+    const glass = await api.addGlass(id, { brand: "Stella", line: 0.6, ...edges })
+    const split = { glass_id: glass.id, level: 0.5, adjusted: false, ...edges }
+    await api.addSplit(id, split)
+    await api.removeGlass(id, glass.id)
+    expect((await api.group(id)).glasses).toEqual([])
+    expect((await api.leaderboard(id)).brands[0]?.brand).toBe("Stella")
+    expect((await api.groups()).at(-1)?.brands).toEqual(["Stella"])
+  })
+
+  it("wist alleen je eigen splits en glazen", async () => {
+    await api.register(EMILE)
+    const [demo] = await api.groups()
+    const group = await api.group(demo?.id ?? "")
+    const [glass] = group.glasses
+    const [split] = (await api.splits(group.id)).splits
+    const refused = { status: 403 }
+    await expect(api.removeGlass(group.id, glass?.id ?? "")).rejects.toMatchObject(
+      refused,
+    )
+    await expect(api.removeSplit(group.id, split?.id ?? "")).rejects.toMatchObject(
+      refused,
+    )
+  })
+
+  it("wist een account pas met het juiste wachtwoord", async () => {
+    await api.register(EMILE)
+    await expect(api.deleteAccount("raad")).rejects.toMatchObject({ status: 403 })
+    await api.deleteAccount(EMILE.password)
+    expect(await api.me()).toBeNull()
+    await expect(api.login(EMILE)).rejects.toMatchObject({ status: 401 })
+    expect(await api.register(EMILE)).toMatchObject({ name: "Emile" })
+  })
+})

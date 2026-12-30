@@ -9,6 +9,7 @@ import {
 import { AppShell } from "./components/AppShell"
 import { GROUP_TABS, type GroupTab } from "./lib/groupTabs"
 import { BestSplits } from "./screens/BestSplits"
+import { DeleteAccount } from "./screens/DeleteAccount"
 import { Friends } from "./screens/Friends"
 import { GroupScreen } from "./screens/Group"
 import { Groups } from "./screens/Groups"
@@ -103,6 +104,11 @@ const profilePhoto = createRoute({
   path: "/profiel/foto",
   component: ProfilePhoto,
 })
+const deleteAccount = createRoute({
+  getParentRoute: () => app,
+  path: "/profiel/wissen",
+  component: DeleteAccount,
+})
 const bestSplits = createRoute({
   getParentRoute: () => app,
   path: "/profiel/beste-splits",
@@ -122,6 +128,7 @@ const routeTree = root.addChildren([
     friends,
     profile,
     profilePhoto,
+    deleteAccount,
     bestSplits,
   ]),
 ])

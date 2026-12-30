@@ -1,7 +1,8 @@
-import { Link, useParams, useSearch } from "@tanstack/react-router"
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router"
 import { Plus } from "lucide-react"
-import { useGroup, useMyId, useSplit } from "@/api/queries"
+import { useGroup, useMyId, useRemoveSplit, useSplit } from "@/api/queries"
 import type { Split } from "@/api/types"
+import { AskFirst } from "@/components/Confirm"
 import { Failed, Loading } from "@/components/States"
 import { BackLink, TopBar } from "@/components/TopBar"
 import { formatAgo, formatMiss, formatScore } from "@/lib/format"
@@ -21,6 +22,17 @@ export function SplitDetail() {
   const group = useGroup(groupId)
   const split = useSplit(groupId, splitId)
   const me = useMyId()
+  const remove = useRemoveSplit(groupId)
+  const navigate = useNavigate()
+  const goBack = () =>
+    van === "beste"
+      ? navigate({ to: "/profiel/beste-splits", replace: true })
+      : navigate({
+          to: "/groepen/$groupId",
+          params: { groupId },
+          search: { tab },
+          replace: true,
+        })
   if (group.isPending || split.isPending) return <Loading />
   if (group.isError) return <Failed query={group} />
   if (split.isError) return <Failed query={split} />
@@ -64,6 +76,19 @@ export function SplitDetail() {
             Nog een split
           </Link>
         </div>
+      )}
+      {mine && (
+        <AskFirst
+          button="Split wissen"
+          title="Deze split wissen?"
+          keep="Behouden"
+          confirm="Wissen"
+          action={remove}
+          onConfirm={() => remove.mutate(splitId, { onSuccess: goBack })}
+        >
+          De foto en de score verdwijnen voor iedereen in de groep. Dat kan je niet
+          ongedaan maken.
+        </AskFirst>
       )}
     </main>
   )

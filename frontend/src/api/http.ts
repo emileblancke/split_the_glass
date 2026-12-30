@@ -57,6 +57,7 @@ export const httpApi: Api = {
   logout: () => send("POST", "/auth/logout"),
   logoutEverywhere: () => send("DELETE", "/auth/sessions"),
   changeCode: () => send("POST", "/auth/me/code"),
+  deleteAccount: (password) => send("POST", "/auth/me/delete", { password }),
   setPhoto: (photo) => upload("/auth/me/photo", { photo }),
   removePhoto: () => send("DELETE", "/auth/me/photo"),
 
@@ -73,8 +74,12 @@ export const httpApi: Api = {
   leaveGroup: (groupId) => send("DELETE", `/groups/${id(groupId)}/members/me`),
 
   addGlass: (groupId, glass) => upload(`/groups/${id(groupId)}/glasses`, glass),
+  removeGlass: (groupId, glassId) =>
+    send("DELETE", `/groups/${id(groupId)}/glasses/${id(glassId)}`),
   splits: (groupId, before) =>
     get(`/groups/${id(groupId)}/splits${before ? `?before=${id(before)}` : ""}`),
+  removeSplit: (groupId, splitId) =>
+    send("DELETE", `/groups/${id(groupId)}/splits/${id(splitId)}`),
   split: (groupId, splitId) => get(`/groups/${id(groupId)}/splits/${id(splitId)}`),
   addSplit: (groupId, split) => upload(`/groups/${id(groupId)}/splits`, split),
   leaderboard: (groupId) => get(`/groups/${id(groupId)}/leaderboard`),

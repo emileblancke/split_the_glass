@@ -101,7 +101,6 @@ function demoGroupFor(userId: string): StoredGroup {
       return {
         id: newId(),
         group_id: groupId,
-        glass_id: glass.id,
         user_id,
         brand,
         line: glass.line,
@@ -187,7 +186,14 @@ export function createMockApi({
     members: group.member_ids.map(person),
     glasses: group.glasses.map(showGlass),
   })
-  const brandsOf = (group: StoredGroup) => [...new Set(group.glasses.map((g) => g.brand))]
+  // Ook die van splits, want het glas zelf kan gewist zijn.
+  const brandsOf = ({ glasses, splits }: StoredGroup) => [
+    ...new Set([...glasses, ...splits].map(({ brand }) => brand)),
+  ]
+  /** Een groep zonder leden kan niemand nog openen. */
+  const dropEmptyGroups = () => {
+    db.groups = db.groups.filter((group) => group.member_ids.length > 0)
+  }
   const requireFriends = (ids: string[]) => {
     const { friend_ids } = current()
     if (!ids.every((id) => friend_ids.includes(id))) {
@@ -252,6 +258,23 @@ export function createMockApi({
       me.code = newCode()
       save()
       return showMe(me)
+    },
+    async deleteAccount(password) {
+      await wait()
+      const me = current()
+      if (me.password_check !== scramble(password))
+        throw new ApiError(403, "Dit wachtwoord klopt niet.")
+      for (const group of db.groups) {
+        group.member_ids = group.member_ids.filter((id) => id !== me.id)
+        group.splits = group.splits.filter((split) => split.user_id !== me.id)
+        group.glasses = group.glasses.filter((glass) => glass.added_by !== me.id)
+      }
+      dropEmptyGroups()
+      db.accounts = db.accounts.filter((account) => account !== me)
+      for (const other of db.accounts)
+        other.friend_ids = other.friend_ids.filter((id) => id !== me.id)
+      db.session = null
+      save()
     },
     async setPhoto(photo) {
       await wait()
@@ -340,6 +363,7 @@ export function createMockApi({
       const me = current()
       const group = myGroup(groupId)
       group.member_ids = group.member_ids.filter((id) => id !== me.id)
+      dropEmptyGroups()
       save()
     },
 
@@ -361,6 +385,16 @@ export function createMockApi({
       save()
       return showGlass(glass)
     },
+    async removeGlass(groupId, glassId) {
+      await wait()
+      const group = myGroup(groupId)
+      const glass = group.glasses.find(({ id }) => id === glassId)
+      if (!glass) throw new ApiError(404, "Dit glas bestaat niet in deze groep.")
+      if (glass.added_by !== current().id)
+        throw new ApiError(403, "Alleen wie een glas toevoegde, kan het wissen.")
+      group.glasses = group.glasses.filter((other) => other !== glass)
+      save()
+    },
     async splits(groupId) {
       await wait()
       return { splits: myGroup(groupId).splits.map(showSplit).reverse(), more: false }
@@ -371,6 +405,16 @@ export function createMockApi({
       if (!split) throw new ApiError(404, "Deze split bestaat niet.")
       return showSplit(split)
     },
+    async removeSplit(groupId, splitId) {
+      await wait()
+      const group = myGroup(groupId)
+      const split = group.splits.find(({ id }) => id === splitId)
+      if (!split) throw new ApiError(404, "Deze split bestaat niet.")
+      if (split.user_id !== current().id)
+        throw new ApiError(403, "Je kunt alleen je eigen splits wissen.")
+      group.splits = group.splits.filter((other) => other !== split)
+      save()
+    },
     async addSplit(groupId, { glass_id, level, adjusted, top, bottom, photo }) {
       await wait()
       const group = myGroup(groupId)
@@ -379,7 +423,6 @@ export function createMockApi({
       const split: StoredSplit = {
         id: newId(),
         group_id: groupId,
-        glass_id,
         user_id: current().id,
         brand: glass.brand,
         line: glass.line,

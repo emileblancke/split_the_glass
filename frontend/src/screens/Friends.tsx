@@ -10,6 +10,7 @@ import {
 } from "@/api/queries"
 import type { User } from "@/api/types"
 import { Avatar } from "@/components/Avatar"
+import { ConfirmButtons } from "@/components/Confirm"
 import { Empty, Failed, FormError, Loading } from "@/components/States"
 import { TopBar } from "@/components/TopBar"
 
@@ -94,20 +95,14 @@ function NewCode() {
   return (
     <div className="mycode__new">
       <p>Een nieuw ID maken? Je oude ID en link werken dan niet meer.</p>
-      <FormError error={change.error} />
-      <div className="buttons">
-        <button type="button" className="btn btn--small" onClick={() => setAsking(false)}>
-          Behouden
-        </button>
-        <button
-          type="button"
-          className="btn btn--small btn--danger"
-          disabled={change.isPending}
-          onClick={() => change.mutate(undefined, { onSuccess: () => setAsking(false) })}
-        >
-          Nieuw ID maken
-        </button>
-      </div>
+      <ConfirmButtons
+        small
+        keep="Behouden"
+        confirm="Nieuw ID maken"
+        action={change}
+        onKeep={() => setAsking(false)}
+        onConfirm={() => change.mutate(undefined, { onSuccess: () => setAsking(false) })}
+      />
     </div>
   )
 }
@@ -172,20 +167,14 @@ function FriendRow({ friend }: { friend: User }) {
         <Avatar user={friend} />
         <span className="row__text row__name">{name} verwijderen?</span>
       </div>
-      <FormError error={remove.error} />
-      <div className="buttons">
-        <button type="button" className="btn btn--small" onClick={() => setAsking(false)}>
-          Behouden
-        </button>
-        <button
-          type="button"
-          className="btn btn--small btn--danger"
-          disabled={remove.isPending}
-          onClick={() => remove.mutate(id)}
-        >
-          Verwijderen
-        </button>
-      </div>
+      <ConfirmButtons
+        small
+        keep="Behouden"
+        confirm="Verwijderen"
+        action={remove}
+        onKeep={() => setAsking(false)}
+        onConfirm={() => remove.mutate(id)}
+      />
     </li>
   )
 }

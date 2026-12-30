@@ -66,6 +66,9 @@ export function Profile() {
         >
           Overal uitloggen
         </button>
+        <Link to="/profiel/wissen" className="btn btn--small btn--quiet btn--muted">
+          Account wissen
+        </Link>
       </div>
     </main>
   )

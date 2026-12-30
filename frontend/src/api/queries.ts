@@ -133,6 +133,15 @@ export function useSetPhoto() {
   })
 }
 
+export function useDeleteAccount() {
+  const api = useApi()
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (password: string) => api.deleteAccount(password),
+    onSuccess: () => startAfresh(client, null),
+  })
+}
+
 export function useChangeCode() {
   const api = useApi()
   const client = useQueryClient()
@@ -195,4 +204,14 @@ export function useAddSplit(groupId: string) {
     mutationFn: (split: NewSplit) => api.addSplit(groupId, split),
     onSuccess: (split) => client.setQueryData(keys.split(groupId, split.id), split),
   })
+}
+
+export function useRemoveGlass(groupId: string) {
+  const api = useApi()
+  return useMutation({ mutationFn: (id: string) => api.removeGlass(groupId, id) })
+}
+
+export function useRemoveSplit(groupId: string) {
+  const api = useApi()
+  return useMutation({ mutationFn: (id: string) => api.removeSplit(groupId, id) })
 }
