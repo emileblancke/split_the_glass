@@ -4,7 +4,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from sqlmodel import Session, SQLModel
+from sqlmodel import SQLModel
 
 from app.main import create_app
 from app.photos import PhotoStore
@@ -140,7 +140,7 @@ def test_deleting_your_account_leaves_no_trace(
     assert noor.photo(mine["photo_url"]).status_code == 404
     assert files(settings) == {photo_id(hers)}
     # Nergens in de database staat nog iets dat naar deze speler verwijst.
-    with Session(app.state.engine) as db:
+    with app.state.engine.connect() as db:
         for table in SQLModel.metadata.sorted_tables:
             for row in db.execute(select(table)):
                 assert emile.id not in tuple(row), table.name
