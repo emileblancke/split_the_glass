@@ -16,6 +16,10 @@ def new_id() -> str:
     return str(uuid7())
 
 
+def photo_url(photo_id: str) -> str:
+    return f"/api/v1/photos/{photo_id}"
+
+
 class UtcDateTime(TypeDecorator[datetime]):
     """SQLite bewaart geen tijdzone. Alles gaat er als UTC in en komt er zo uit."""
 
@@ -42,7 +46,12 @@ class User(SQLModel, table=True):
     code: str = Field(unique=True)
     """Het ID waarmee vrienden je toevoegen, bijvoorbeeld K7QM3XRT."""
     password_hash: str
+    photo_id: str | None = None
     created_at: datetime = Field(default_factory=now, sa_type=UtcDateTime)
+
+    @property
+    def photo_url(self) -> str | None:
+        return photo_url(self.photo_id) if self.photo_id else None
 
 
 class LoginSession(SQLModel, table=True):

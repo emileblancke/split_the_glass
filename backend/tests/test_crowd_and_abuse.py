@@ -112,7 +112,7 @@ def test_each_player_has_a_number_of_photos_per_day(settings: Settings) -> None:
     answer = emile.split(group_id, glass_id, 0.5)
     assert answer.status_code == 429
     assert answer.json()["detail"] == (
-        "Je hebt vandaag al 2 foto's genomen. Morgen kan je weer spelen."
+        "Je hebt vandaag al 2 foto's genomen. Morgen kan je er weer nemen."
     )
     assert noor.split(group_id, glass_id, 0.5).status_code == 201
 

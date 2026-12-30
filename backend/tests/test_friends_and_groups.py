@@ -25,7 +25,12 @@ def names(answer) -> list[str]:
 def test_friendship_goes_both_ways(emile: Player, noor: Player) -> None:
     typed = f" {noor.code[:4].lower()}-{noor.code[4:].lower()} "
     answer = emile.http.post("/friends", json={"code": typed})
-    assert answer.json() == {"id": noor.id, "name": "Noor", "code": noor.code}
+    assert answer.json() == {
+        "id": noor.id,
+        "name": "Noor",
+        "code": noor.code,
+        "photo_url": None,
+    }
     assert names(emile.http.get("/friends")) == ["Noor"]
     assert names(noor.http.get("/friends")) == ["Emile"]
 
@@ -74,7 +79,7 @@ def test_group_with_friends_includes_yourself(emile: Player, noor: Player) -> No
     assert group["owner_id"] == emile.id
     assert group["glasses"] == []
     assert [member["name"] for member in group["members"]] == ["Emile", "Noor"]
-    assert set(group["members"][0]) == {"id", "name", "code"}
+    assert set(group["members"][0]) == {"id", "name", "code", "photo_url"}
     assert noor.http.get(f"/groups/{group['id']}").json() == group
 
 

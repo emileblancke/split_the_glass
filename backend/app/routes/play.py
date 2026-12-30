@@ -1,14 +1,14 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlmodel import Session, col, select
 
-from app.deps import Db, GroupDep, MeDep, Photos, SettingsDep
+from app.deps import Db, GroupDep, MeDep, Photos, Uploads
 from app.game import build_leaderboard, score_for
-from app.models import Glass, Group, Membership, Split
+from app.models import Glass, Group, Membership, Split, User, photo_url
 from app.photos import PhotoStore
-from app.routes.groups import photo_url, show_glass
+from app.routes.groups import show_glass
 from app.schemas import (
     BestSplit,
     GlassForm,
@@ -35,19 +35,6 @@ def _keep(db: Session, photos: PhotoStore, item: Glass | Split) -> None:
     except Exception:
         photos.remove(item.photo_id)
         raise
-
-
-def limit_uploads(request: Request, me: MeDep, settings: SettingsDep) -> None:
-    """Zo kan één speler de opslag niet in één keer vullen."""
-    if not request.app.state.uploads.allow(me.id):
-        raise HTTPException(
-            429,
-            f"Je hebt vandaag al {settings.max_photos_per_day} foto's genomen. "
-            "Morgen kan je weer spelen.",
-        )
-
-
-Uploads = [Depends(limit_uploads)]
 
 
 # FastAPI leest een formulier met velden én een bestand alleen als het bestand in
@@ -151,13 +138,17 @@ def best_splits(me: MeDep, db: Db) -> list[BestSplit]:
 
 @router.get("/photos/{photo_id}", response_class=FileResponse)
 def photo(photo_id: str, me: MeDep, db: Db, photos: Photos) -> FileResponse:
+    # Een profielfoto mag elke speler zien. Je krijgt het adres, dat niet te raden is,
+    # alleen van je vrienden, je groepen en wie zijn ID met je deelt.
+    checks = [select(User.id).where(col(User.photo_id) == photo_id)]
     for table in (Glass, Split):
-        allowed = db.exec(
+        checks.append(
             select(table.id)
             .join(Membership, col(Membership.group_id) == col(table.group_id))
             .where(col(table.photo_id) == photo_id, col(Membership.user_id) == me.id)
-        ).first()
-        if allowed:
+        )
+    for check in checks:
+        if db.exec(check).first():
             return FileResponse(
                 photos.path(photo_id),
                 media_type="image/webp",

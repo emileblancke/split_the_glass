@@ -79,3 +79,16 @@ def get_group(group_id: str, me: MeDep, db: Db) -> Group:
 
 
 GroupDep = Annotated[Group, Depends(get_group)]
+
+
+def limit_uploads(request: Request, me: MeDep, settings: SettingsDep) -> None:
+    """Zo kan één speler de opslag niet in één keer vullen."""
+    if not request.app.state.uploads.allow(me.id):
+        raise HTTPException(
+            429,
+            f"Je hebt vandaag al {settings.max_photos_per_day} foto's genomen. "
+            "Morgen kan je er weer nemen.",
+        )
+
+
+Uploads = [Depends(limit_uploads)]

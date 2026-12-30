@@ -32,15 +32,15 @@ class PhotoStore:
     def path(self, photo_id: str) -> Path:
         return self.folder / f"{photo_id}.webp"
 
-    def save(self, upload: BinaryIO) -> str:
+    def save(self, upload: BinaryIO, longest_side: int = LONGEST_SIDE) -> str:
         """Tekent de foto opnieuw. Zo verdwijnen locatie, extra's en rare bestanden."""
         with self._busy:
-            small = self._redraw(upload)
+            small = self._redraw(upload, longest_side)
         photo_id = uuid4().hex
         self._write(self.path(photo_id), small)
         return photo_id
 
-    def _redraw(self, upload: BinaryIO) -> bytes:
+    def _redraw(self, upload: BinaryIO, longest_side: int) -> bytes:
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("error", Image.DecompressionBombWarning)
@@ -53,7 +53,7 @@ class PhotoStore:
             raise HTTPException(
                 400, "Deze foto kan niet gelezen worden. Neem een nieuwe."
             ) from None
-        clean.thumbnail((LONGEST_SIDE, LONGEST_SIDE))
+        clean.thumbnail((longest_side, longest_side))
         small = io.BytesIO()
         clean.save(small, "WEBP", quality=QUALITY, exif=b"")
         return small.getvalue()

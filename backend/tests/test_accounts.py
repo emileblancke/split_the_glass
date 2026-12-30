@@ -27,7 +27,7 @@ def test_new_account_is_logged_in(http: TestClient) -> None:
     assert me["name"] == "Emile"
     assert me["email"] == "emile@example.com"
     assert len(me["code"]) == 8
-    assert set(me) == {"id", "name", "email", "code"}
+    assert set(me) == {"id", "name", "email", "code", "photo_url"}
     assert http.get("/auth/me").json() == me
 
 

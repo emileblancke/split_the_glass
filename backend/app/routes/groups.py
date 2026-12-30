@@ -7,7 +7,15 @@ from sqlmodel import Session, col, delete, select
 
 from app.deps import Db, GroupDep, MeDep
 from app.game import build_leaderboard
-from app.models import Friendship, Glass, Group, Membership, Split, User
+from app.models import (
+    Friendship,
+    Glass,
+    Group,
+    Membership,
+    Split,
+    User,
+    photo_url,
+)
 from app.schemas import (
     GlassPublic,
     GroupPublic,
@@ -18,10 +26,6 @@ from app.schemas import (
 )
 
 router = APIRouter(prefix="/groups", tags=["groepen"])
-
-
-def photo_url(photo_id: str) -> str:
-    return f"/api/v1/photos/{photo_id}"
 
 
 def show_glass(glass: Glass) -> GlassPublic:
@@ -37,7 +41,7 @@ def _members(db: Session, group_ids: Iterable[str]) -> dict[str, list[UserPublic
         .order_by(col(Membership.joined_at))
     )
     for group_id, user in rows:
-        found[group_id].append(UserPublic(**user.model_dump()))
+        found[group_id].append(UserPublic.model_validate(user))
     return found
 
 

@@ -6,6 +6,7 @@ from typing import Annotated, Self
 from pydantic import (
     AfterValidator,
     BaseModel,
+    ConfigDict,
     EmailStr,
     Field,
     StringConstraints,
@@ -22,9 +23,12 @@ Email = Annotated[EmailStr, AfterValidator(str.lower)]
 
 
 class UserPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     name: str
     code: str
+    photo_url: str | None
 
 
 class MePublic(UserPublic):
