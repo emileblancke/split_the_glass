@@ -1,0 +1,376 @@
+/* Start */
+
+.start {
+  justify-content: center;
+  padding-block: calc(1.5rem + env(safe-area-inset-top))
+    calc(1.5rem + env(safe-area-inset-bottom));
+}
+
+.start__head {
+  display: grid;
+  gap: 0.375rem;
+  margin-bottom: 0.5rem;
+}
+
+.start__head img {
+  margin-bottom: 0.75rem;
+}
+
+.start__head p {
+  max-width: 34ch;
+  color: var(--muted);
+  font-size: 1.0625rem;
+}
+
+/* Groepen */
+
+.groups {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.tile {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  text-decoration: none;
+}
+
+.tile:active {
+  background: var(--fill);
+}
+
+.tile > svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: #a1a1aa;
+}
+
+.tile__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.tile__text p {
+  margin-top: 0.125rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.tile__members {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.playbar {
+  position: fixed;
+  inset: auto 0 var(--tabbar);
+  z-index: 1;
+  display: grid;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.btn--play {
+  width: 100%;
+  max-width: 30rem;
+  min-height: 3.25rem;
+  margin-inline: auto;
+  font-size: 1.0625rem;
+}
+
+/* Glazen */
+
+.glasses {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.glasses__text {
+  padding: 0.625rem 0.75rem 0.75rem;
+}
+
+.glasses__text p {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.glasses__add {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  height: 100%;
+  min-height: 12rem;
+  border: 1.5px dashed #b9b9c1;
+  border-radius: var(--radius);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.glasses__add:active {
+  background: var(--fill);
+}
+
+.screen section > h2 {
+  margin-bottom: 0.625rem;
+}
+
+/* Vrienden en profiel */
+
+.screen .mycode {
+  justify-items: start;
+  gap: 0;
+}
+
+.screen .mycode h2 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.mycode .mycode__code {
+  margin-bottom: 0.875rem;
+  color: var(--text);
+  font-size: 1.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.mycode [role="status"]:not(:empty) {
+  margin-top: 0.75rem;
+}
+
+.person {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+/* Camera */
+
+.camera {
+  display: grid;
+  gap: 1rem;
+}
+
+.viewfinder {
+  position: relative;
+  overflow: clip;
+  width: min(100%, calc((100dvh - 14rem) * 0.75));
+  min-width: 15rem;
+  margin-inline: auto;
+  aspect-ratio: 3 / 4;
+  border-radius: 24px;
+  background: #18181b;
+}
+
+.viewfinder video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* De gekleurde rand: rood is slecht gericht, groen is goed gericht. */
+.viewfinder::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 8px solid transparent;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: border-color 150ms var(--ease);
+}
+
+.viewfinder[data-state="bad"]::after {
+  border-color: var(--bad);
+}
+
+.viewfinder[data-state="good"]::after {
+  border-color: #22b45a;
+}
+
+.viewfinder[data-state="blocked"] {
+  width: 100%;
+  aspect-ratio: auto;
+  border-radius: var(--radius);
+  background: var(--fill);
+}
+
+.viewfinder__note {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1.25rem;
+}
+
+.viewfinder[data-state="starting"] .viewfinder__note {
+  color: #fff;
+}
+
+.guide {
+  position: absolute;
+  inset-inline: 8px;
+  padding: 0.25rem 0.75rem;
+  border-top: 2px dashed rgb(255 255 255 / 0.9);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
+}
+
+.hint {
+  position: absolute;
+  top: 1.25rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: max-content;
+  max-width: calc(100% - 2.5rem);
+  min-height: 2.25rem;
+  padding: 0.375rem 0.875rem 0.375rem 0.625rem;
+  border-radius: 1.25rem;
+  background: var(--bad);
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  transform: translateX(-50%);
+}
+
+[data-state="good"] .hint {
+  background: var(--good);
+}
+
+.hint svg {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.camera__controls {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  justify-items: center;
+  min-height: 5rem;
+}
+
+.camera__upload {
+  position: relative;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-inline: 0.5rem;
+  background: transparent;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.camera__upload input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.camera__upload:focus-within {
+  outline: 2px solid var(--text);
+}
+
+.camera__upload:only-child {
+  flex-direction: row;
+  grid-column: 1 / -1;
+  width: 100%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.shutter {
+  width: 4.5rem;
+  height: 4.5rem;
+  border: 4px solid var(--text);
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: inset 0 0 0 4px var(--bg);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.shutter:active {
+  background: #3f3f46;
+}
+
+.shutter:disabled {
+  border-color: var(--fill-press);
+  background: var(--fill-press);
+  cursor: not-allowed;
+}
+
+/* Resultaat */
+
+.result__side {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.result__side p:not(.result__score) {
+  color: var(--muted);
+}
+
+.result__score {
+  font-size: 2.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Bij een nieuwe score zakt eerst het bier, dan pas verschijnt de lijn. */
+[data-fresh="true"] .photo__level {
+  animation: settle 0.8s var(--ease) 0.2s backwards;
+}
+
+[data-fresh="true"] .photo__line {
+  animation: draw 0.4s var(--ease) 1s backwards;
+}
+
+[data-fresh="true"] :is(.result__score, .result__miss) {
+  animation: land 0.4s var(--ease) 1.3s backwards;
+}
+
+@keyframes settle {
+  from {
+    top: 0;
+  }
+}
+
+@keyframes draw {
+  from {
+    clip-path: inset(-2rem 100% -2rem 0);
+  }
+  to {
+    clip-path: inset(-2rem 0 -2rem 0);
+  }
+}
+
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translateY(0.375rem);
+  }
+}

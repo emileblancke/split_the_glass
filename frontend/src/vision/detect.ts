@@ -1,0 +1,256 @@
+import type { Frame } from "./frame"
+
+/** Waar het glas in beeld staat. Alle maten zijn fracties van het beeld. */
+export interface GlassBox {
+  top: number
+  bottom: number
+  cx: number
+  halfWidth: number
+  /** Onderkant van de kelk: bij een glas op voet ligt die boven de bodem. */
+  bowlBottom: number
+}
+
+export type Hint = "ok" | "dark" | "none" | "far" | "close" | "center" | "shift"
+
+export interface Assessment {
+  hint: Hint
+  box: GlassBox | null
+}
+
+/** De twee strepen op het scherm waar de rand en de bodem van het glas op horen. */
+export const GUIDE = { top: 0.16, bottom: 0.86, cx: 0.5 } as const
+
+const EDGE_TOLERANCE = 0.06
+const CENTER_TOLERANCE = 0.07
+const DARKEST_LUMA = 26
+
+const STRONG_EDGE = 36
+const WEAK_EDGE = 18
+const EDGE_CAP = 120
+const SEARCH = { from: 0.32, to: 0.68 }
+const MIN_GLASS_HEIGHT = 0.25
+const MAX_GAP = 0.03
+/** Smaller dan dit deel van de grootste breedte is het de voet of de steel. */
+const BOWL_SHARE = 0.45
+
+/** Gemiddelde over 3x3 pixels, zodat korrel van een donkere foto niet meetelt. */
+function blur({ width, height, data }: Frame): Float32Array {
+  const out = new Float32Array(width * height * 3)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      for (let c = 0; c < 3; c++) {
+        let sum = 0
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = Math.min(height - 1, Math.max(0, y + dy))
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = Math.min(width - 1, Math.max(0, x + dx))
+            sum += data[(yy * width + xx) * 4 + c] ?? 0
+          }
+        }
+        out[(y * width + x) * 3 + c] = sum / 9
+      }
+    }
+  }
+  return out
+}
+
+/** Sterkte van verticale randen, met één pixel speling naar links en rechts. */
+function verticalEdges(frame: Frame): Float32Array {
+  const { width, height } = frame
+  const pixels = blur(frame)
+  const raw = new Float32Array(width * height)
+  for (let y = 0; y < height; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      let sum = 0
+      for (let c = 0; c < 3; c++) {
+        const right = pixels[(y * width + x + 1) * 3 + c] ?? 0
+        const left = pixels[(y * width + x - 1) * 3 + c] ?? 0
+        sum += Math.abs(right - left)
+      }
+      raw[y * width + x] = sum
+    }
+  }
+  const out = new Float32Array(width * height)
+  for (let y = 0; y < height; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const i = y * width + x
+      out[i] = Math.max(raw[i - 1] ?? 0, raw[i] ?? 0, raw[i + 1] ?? 0)
+    }
+  }
+  return out
+}
+
+interface Axis {
+  strength: Float32Array
+  halfWidth: Int32Array
+  total: number
+}
+
+/** Hoe goed elke rij links en rechts van deze as dezelfde rand heeft. */
+function symmetryAround(
+  cx: number,
+  edges: Float32Array,
+  width: number,
+  height: number,
+): Axis {
+  const strength = new Float32Array(height)
+  const halfWidth = new Int32Array(height)
+  const reach = Math.min(cx, width - 1 - cx) - 1
+  let total = 0
+  for (let y = 0; y < height; y++) {
+    const row = y * width
+    let best = 0
+    let bestAt = 0
+    for (let w = 2; w <= reach; w++) {
+      const pair = Math.min(edges[row + cx - w] ?? 0, edges[row + cx + w] ?? 0)
+      if (pair > best) {
+        best = pair
+        bestAt = w
+      }
+    }
+    strength[y] = best
+    halfWidth[y] = bestAt
+    if (best >= STRONG_EDGE) total += Math.min(best, EDGE_CAP)
+  }
+  return { strength, halfWidth, total }
+}
+
+/** De langste aaneengesloten reeks rijen met een rand, kleine gaten inbegrepen. */
+function longestRun(strength: Float32Array, maxGap: number): [number, number] | null {
+  let best: [number, number] | null = null
+  let start = -1
+  let last = -1
+  for (let y = 0; y < strength.length; y++) {
+    if ((strength[y] ?? 0) < STRONG_EDGE) continue
+    if (start < 0 || y - last > maxGap + 1) start = y
+    last = y
+    if (!best || last - start > best[1] - best[0]) best = [start, last]
+  }
+  return best
+}
+
+/** Volgt een zwakke rand verder naar beneden, zolang die aansluit op de vorige rij. */
+function extendDown(axis: Axis, from: number): number {
+  let edge = from
+  let width = axis.halfWidth[from] ?? 0
+  for (let y = from + 1; y < axis.strength.length; y++) {
+    const next = axis.halfWidth[y] ?? 0
+    if ((axis.strength[y] ?? 0) < WEAK_EDGE || Math.abs(next - width) > 2) break
+    edge = y
+    width = next
+  }
+  return edge
+}
+
+/**
+ * Volgt de omtrek van de kelk omhoog tot aan de rand. Die omtrek loopt vloeiend,
+ * dus een plotse sprong betekent dat we al naar de achtergrond kijken.
+ */
+function traceRim(
+  axis: Axis,
+  edges: Float32Array,
+  imageWidth: number,
+  cx: number,
+  run: [number, number],
+): number {
+  const middle = Math.round(run[0] + (run[1] - run[0]) * 0.55)
+  let from = middle
+  for (let y = Math.round(run[0] + (run[1] - run[0]) * 0.35); y <= middle; y++) {
+    if ((axis.strength[y] ?? 0) > (axis.strength[from] ?? 0)) from = y
+  }
+
+  const maxGap = Math.round(MAX_GAP * axis.strength.length)
+  let rim = from
+  let contour = axis.halfWidth[from] ?? 0
+  for (let y = from - 1; y >= 0 && rim - y <= maxGap; y--) {
+    let best = 0
+    let bestAt = contour
+    for (let w = Math.max(2, contour - 2); w <= contour + 2; w++) {
+      const row = y * imageWidth + cx
+      const pair = Math.min(edges[row - w] ?? 0, edges[row + w] ?? 0)
+      if (pair > best) {
+        best = pair
+        bestAt = w
+      }
+    }
+    if (best < WEAK_EDGE) continue
+    rim = y
+    contour = bestAt
+  }
+  return rim
+}
+
+/** Zoekt een rechtopstaand, symmetrisch voorwerp in het midden van het beeld. */
+export function detectGlass(frame: Frame): GlassBox | null {
+  const { width, height } = frame
+  const edges = verticalEdges(frame)
+
+  let axis: Axis | null = null
+  let cx = 0
+  for (let x = Math.round(SEARCH.from * width); x <= SEARCH.to * width; x++) {
+    const candidate = symmetryAround(x, edges, width, height)
+    if (!axis || candidate.total > axis.total) {
+      axis = candidate
+      cx = x
+    }
+  }
+  if (!axis) return null
+
+  const run = longestRun(axis.strength, Math.round(MAX_GAP * height))
+  if (!run || run[1] - run[0] < MIN_GLASS_HEIGHT * height) return null
+  const top = traceRim(axis, edges, width, cx, run)
+  const bottom = extendDown(axis, run[1])
+  if (bottom - top < MIN_GLASS_HEIGHT * height) return null
+
+  const widths = [...axis.halfWidth.slice(top, bottom + 1)].sort((a, b) => a - b)
+  const widest = widths[Math.floor(widths.length * 0.9)] ?? 0
+
+  // Loop vanuit de bovenste helft naar beneden tot de kelk smal wordt.
+  const middle = Math.round(top + (bottom - top) * 0.4)
+  let bowlBottom = middle
+  let narrow = 0
+  for (let y = middle; y <= bottom; y++) {
+    if ((axis.halfWidth[y] ?? 0) >= widest * BOWL_SHARE) {
+      if (narrow > MAX_GAP * height) break
+      bowlBottom = y
+      narrow = 0
+    } else {
+      narrow += 1
+    }
+  }
+
+  return {
+    top: top / height,
+    bottom: (bottom + 1) / height,
+    cx: (cx + 0.5) / width,
+    halfWidth: widest / width,
+    bowlBottom: (bowlBottom + 1) / height,
+  }
+}
+
+function averageLuma({ data }: Frame): number {
+  let sum = 0
+  for (let i = 0; i < data.length; i += 4) {
+    sum +=
+      0.299 * (data[i] ?? 0) + 0.587 * (data[i + 1] ?? 0) + 0.114 * (data[i + 2] ?? 0)
+  }
+  return sum / (data.length / 4)
+}
+
+function hintFor(box: GlassBox): Hint {
+  const height = box.bottom - box.top
+  const wanted = GUIDE.bottom - GUIDE.top
+  if (Math.abs(box.cx - GUIDE.cx) > CENTER_TOLERANCE) return "center"
+  if (height < wanted - 2 * EDGE_TOLERANCE) return "far"
+  if (height > wanted + 2 * EDGE_TOLERANCE) return "close"
+  const topOff = Math.abs(box.top - GUIDE.top) > EDGE_TOLERANCE
+  const bottomOff = Math.abs(box.bottom - GUIDE.bottom) > EDGE_TOLERANCE
+  return topOff || bottomOff ? "shift" : "ok"
+}
+
+/** Beoordeelt of een camerabeeld goed genoeg is om er een foto van te nemen. */
+export function assessFrame(frame: Frame): Assessment {
+  if (averageLuma(frame) < DARKEST_LUMA) return { hint: "dark", box: null }
+  const box = detectGlass(frame)
+  return box ? { hint: hintFor(box), box } : { hint: "none", box: null }
+}

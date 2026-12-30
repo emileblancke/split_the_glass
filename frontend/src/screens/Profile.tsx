@@ -1,0 +1,79 @@
+import { Link } from "@tanstack/react-router"
+import { ChevronRight, Download, LogOut, Trophy } from "lucide-react"
+import { isDemo } from "@/api/env"
+import { useLogout, useMe } from "@/api/queries"
+import { Avatar } from "@/components/Avatar"
+import { FormError, Loading } from "@/components/States"
+import { TopBar } from "@/components/TopBar"
+import { useInstall } from "@/lib/useInstall"
+
+export function Profile() {
+  const me = useMe()
+  const logout = useLogout()
+  if (!me.data) return <Loading />
+  return (
+    <main className="screen">
+      <TopBar title="Profiel" />
+      <div className="card card--pad person">
+        <Avatar name={me.data.name} large />
+        <div>
+          <h2>{me.data.name}</h2>
+          <p>{me.data.email}</p>
+        </div>
+      </div>
+      <Link to="/profiel/beste-splits" className="btn btn--secondary btn--forward">
+        <Trophy aria-hidden />
+        Mijn beste splits
+        <ChevronRight aria-hidden />
+      </Link>
+      <Install />
+      {isDemo && (
+        <p className="note">
+          Dit is een demo. Je account en je foto's blijven op dit toestel, en je
+          medespelers zijn verzonnen.
+        </p>
+      )}
+      <FormError error={logout.error} />
+      <button
+        type="button"
+        className="btn btn--secondary"
+        disabled={logout.isPending}
+        onClick={() => logout.mutate()}
+      >
+        <LogOut aria-hidden />
+        Uitloggen
+      </button>
+    </main>
+  )
+}
+
+function Install() {
+  const { way, install } = useInstall()
+  if (way === "installed") return null
+  return (
+    <section className="card card--pad" aria-labelledby="install">
+      <h2 id="install">Zet de app op je gsm</h2>
+      {way === "prompt" && (
+        <>
+          <p>Dan open je Split the Glass vanaf je beginscherm, op volledig scherm.</p>
+          <button type="button" className="btn btn--primary" onClick={install}>
+            <Download aria-hidden />
+            Installeren
+          </button>
+        </>
+      )}
+      {way === "ios" && (
+        <p>
+          Tik in Safari op de deelknop en kies "Zet op beginscherm". Log daarna één keer
+          in.
+        </p>
+      )}
+      {way === "menu" && (
+        <p>
+          Open het menu van je browser en kies "App installeren" of "Toevoegen aan
+          startscherm".
+        </p>
+      )}
+    </section>
+  )
+}
