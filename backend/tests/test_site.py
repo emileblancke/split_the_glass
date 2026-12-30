@@ -28,13 +28,14 @@ def test_every_screen_opens_the_app(site: TestClient, path: str) -> None:
     assert answer.status_code == 200
     assert "<title>Split the Glass</title>" in answer.text
     # Anders blijft iemand na een update op de oude versie hangen.
-    assert answer.headers["cache-control"] == "no-cache"
+    # Zonder "private" laat Cloudflare browsers de oude versie urenlang bewaren.
+    assert answer.headers["cache-control"] == "private, no-cache"
 
 
 def test_built_files_are_kept_but_the_service_worker_is_not(site: TestClient) -> None:
     built = site.get("/assets/index-abc.js")
     assert "immutable" in built.headers["cache-control"]
-    assert site.get("/sw.js").headers["cache-control"] == "no-cache"
+    assert site.get("/sw.js").headers["cache-control"] == "private, no-cache"
 
 
 @pytest.mark.parametrize("path", ["/api/v1/bestaat-niet", "/assets/oud-123.js"])

@@ -23,8 +23,9 @@ class Site(StaticFiles):
             # /groepen en /vriend/… zijn schermen in de app, geen bestanden.
             response = await super().get_response("index.html", scope)
         # Bestanden in assets krijgen bij elke versie een nieuwe naam, de rest niet.
+        # Zonder "private" laat Cloudflare browsers de rest vier uur bewaren.
         response.headers["cache-control"] = (
-            "public, max-age=31536000, immutable" if built else "no-cache"
+            "public, max-age=31536000, immutable" if built else "private, no-cache"
         )
         return response
 
