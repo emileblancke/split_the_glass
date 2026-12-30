@@ -15,9 +15,10 @@ from app.deps import (
     Visitor,
     set_cookie,
 )
+from app.erase import erase_account
 from app.models import LoginSession, User, now
 from app.routes.uploads import change_photo
-from app.schemas import Credentials, MePublic, NewAccount
+from app.schemas import Credentials, MePublic, NewAccount, Password
 from app.security import (
     Throttle,
     hash_password,
@@ -89,6 +90,24 @@ def register(
     return user
 
 
+def _check_password(
+    request: Request, db: Session, visitor: str, email: str, password: str
+) -> User | None:
+    # Eén limiet per account, en een ruimere per bezoeker voor wie accounts afloopt.
+    per_visitor: Throttle = request.app.state.login_attempts
+    per_account: Throttle = request.app.state.failed_logins
+    key = f"{visitor} {email}"
+    if not (per_visitor.allow(visitor) and per_account.allow(key)):
+        raise HTTPException(
+            429, "Te veel pogingen. Probeer het over een kwartier opnieuw."
+        )
+    user = db.exec(select(User).where(col(User.email) == email)).first()
+    if not password_matches(password, user.password_hash if user else None):
+        return None
+    per_account.clear(key)
+    return user
+
+
 @router.post("/login", response_model=MePublic, dependencies=[PasswordSlot])
 def login(
     credentials: Credentials,
@@ -98,19 +117,9 @@ def login(
     visitor: Visitor,
     settings: SettingsDep,
 ) -> User:
-    # Eén limiet per account, en een ruimere per bezoeker voor wie accounts afloopt.
-    per_visitor: Throttle = request.app.state.login_attempts
-    per_account: Throttle = request.app.state.failed_logins
-    key = f"{visitor} {credentials.email}"
-    if not (per_visitor.allow(visitor) and per_account.allow(key)):
-        raise HTTPException(
-            429, "Te veel pogingen. Probeer het over een kwartier opnieuw."
-        )
-    user = db.exec(select(User).where(col(User.email) == credentials.email)).first()
-    password_hash = user.password_hash if user else None
-    if not password_matches(credentials.password, password_hash) or not user:
+    user = _check_password(request, db, visitor, credentials.email, credentials.password)
+    if not user:
         raise HTTPException(401, "Dit e-mailadres of wachtwoord klopt niet.")
-    per_account.clear(key)
     _log_in(request, response, db, settings, user)
     return user
 
@@ -164,3 +173,20 @@ def change_code(me: MeDep, db: Db) -> User:
     db.add(me)
     db.commit()
     return me
+
+
+@router.post("/me/delete", status_code=204, dependencies=[PasswordSlot])
+def delete_account(
+    body: Password,
+    request: Request,
+    response: Response,
+    me: MeDep,
+    db: Db,
+    visitor: Visitor,
+    photos: Photos,
+) -> None:
+    """Vraagt het wachtwoord, want op een gevonden gsm ben je al ingelogd."""
+    if not _check_password(request, db, visitor, me.email, body.password):
+        raise HTTPException(403, "Dit wachtwoord klopt niet.")
+    erase_account(db, photos, me.id)
+    _forget_here(response)

@@ -82,7 +82,8 @@ class Group(SQLModel, table=True):
 
     id: str = Field(default_factory=new_id, primary_key=True)
     name: str
-    owner_id: str = Field(foreign_key="users.id")
+    owner_id: str | None = Field(foreign_key="users.id")
+    """Leeg als die speler zijn account gewist heeft."""
     created_at: datetime = Field(default_factory=now, sa_type=UtcDateTime)
 
 
@@ -115,7 +116,8 @@ class Split(SQLModel, table=True):
 
     id: str = Field(default_factory=new_id, primary_key=True)
     group_id: str = Field(foreign_key="groups.id", index=True)
-    glass_id: str = Field(foreign_key="glasses.id")
+    glass_id: str | None = Field(foreign_key="glasses.id")
+    """Leeg als het glas intussen gewist is."""
     user_id: str = Field(foreign_key="users.id", index=True)
     brand: str
     line: float

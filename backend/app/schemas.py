@@ -51,14 +51,17 @@ class NewAccount(BaseModel):
     password: Annotated[str, StringConstraints(min_length=8, max_length=128)]
 
 
-class Credentials(BaseModel):
+class Password(BaseModel):
+    password: Annotated[str, StringConstraints(max_length=128)]
+
+
+class Credentials(Password):
     # Geen controle op de vorm: elk fout adres krijgt hetzelfde antwoord.
     email: Annotated[
         str,
         StringConstraints(strip_whitespace=True, to_lower=True, max_length=320),
         AfterValidator(_as_registered),
     ]
-    password: Annotated[str, StringConstraints(max_length=128)]
 
 
 class FriendCode(BaseModel):
@@ -129,7 +132,6 @@ class GroupSummary(BaseModel):
 class SplitPublic(Edges):
     id: str
     group_id: str
-    glass_id: str
     user_id: str
     brand: str
     line: float

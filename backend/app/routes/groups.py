@@ -3,9 +3,10 @@ from collections.abc import Iterable, Iterator
 
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy.dialects.sqlite import insert
-from sqlmodel import Session, col, delete, select
+from sqlmodel import Session, col, select
 
-from app.deps import Db, GroupDep, MeDep
+from app.deps import Db, GroupDep, MeDep, Photos
+from app.erase import erase_glass, leave
 from app.game import ScoredSplit, build_leaderboard
 from app.models import (
     Friendship,
@@ -30,6 +31,13 @@ router = APIRouter(prefix="/groups", tags=["groepen"])
 
 def show_glass(glass: Glass) -> GlassPublic:
     return GlassPublic(**glass.model_dump(), **photo_urls(glass.photo_id))
+
+
+def get_glass(db: Session, group: Group, glass_id: str) -> Glass:
+    glass = db.get(Glass, glass_id)
+    if not glass or glass.group_id != group.id:
+        raise HTTPException(404, "Dit glas bestaat niet in deze groep.")
+    return glass
 
 
 def _members(db: Session, group_ids: Iterable[str]) -> dict[str, list[UserPublic]]:
@@ -98,6 +106,8 @@ def groups(me: MeDep, db: Db) -> list[GroupSummary]:
     splits: dict[str, list[ScoredSplit]] = defaultdict(list)
     for split in scored_splits(db, ids):
         splits[split.group_id].append(split)
+        # Ook een merk waarvan het glas gewist is, telt nog mee.
+        brands[split.group_id][split.brand] = None
 
     def summary(group: Group) -> GroupSummary:
         played = {s.brand for s in splits[group.id] if s.user_id == me.id}
@@ -143,10 +153,15 @@ def add_members(body: NewMembers, group: GroupDep, me: MeDep, db: Db) -> GroupPu
 
 
 @router.delete("/{group_id}/members/me", status_code=204)
-def leave_group(group: GroupDep, me: MeDep, db: Db) -> None:
-    db.exec(
-        delete(Membership).where(
-            col(Membership.group_id) == group.id, col(Membership.user_id) == me.id
-        )
-    )
-    db.commit()
+def leave_group(group: GroupDep, me: MeDep, db: Db, photos: Photos) -> None:
+    leave(db, photos, group.id, me.id)
+
+
+@router.delete("/{group_id}/glasses/{glass_id}", status_code=204)
+def remove_glass(
+    glass_id: str, group: GroupDep, me: MeDep, db: Db, photos: Photos
+) -> None:
+    glass = get_glass(db, group, glass_id)
+    if glass.added_by != me.id:
+        raise HTTPException(403, "Alleen wie een glas toevoegde, kan het wissen.")
+    erase_glass(db, photos, glass.id)

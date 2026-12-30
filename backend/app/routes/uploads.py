@@ -4,13 +4,14 @@ from threading import Lock
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from app.deps import Db, GroupDep, MeDep, Photos, PhotoSlot, limit_uploads
 from app.game import score_for
 from app.models import Glass, Split, User
 from app.photos import PROFILE_SIDES, PhotoStore
-from app.routes.groups import show_glass
+from app.routes.groups import get_glass, show_glass
 from app.routes.play import show_split
 from app.schemas import GlassPublic, MePublic, NewGlass, NewSplit, SplitPublic
 
@@ -26,9 +27,11 @@ def _keep(
     db.add(item)
     try:
         db.commit()
-    except Exception:
+    except Exception as error:
         if new:
             photos.remove(new)
+        if isinstance(error, IntegrityError):
+            raise HTTPException(409, "Dit is intussen gewist.") from None
         raise
 
 
@@ -52,11 +55,16 @@ def add_glass(
     db: Db,
     photos: Photos,
 ) -> GlassPublic:
-    brands = db.exec(
-        select(Glass.brand)
-        .where(col(Glass.group_id) == group.id)
-        .order_by(col(Glass.created_at))
-    )
+    # Ook die van splits, want het glas zelf kan gewist zijn.
+    brands = [
+        brand
+        for table in (Glass, Split)
+        for brand in db.exec(
+            select(col(table.brand))
+            .where(col(table.group_id) == group.id)
+            .order_by(col(table.id))
+        )
+    ]
     # Niet in de database vergelijken: SQLite kent geen hoofdletters met accenten.
     known = next((b for b in brands if b.lower() == form.brand.lower()), None)
     glass = Glass(
@@ -80,9 +88,7 @@ def add_split(
     db: Db,
     photos: Photos,
 ) -> SplitPublic:
-    glass = db.get(Glass, form.glass_id)
-    if not glass or glass.group_id != group.id:
-        raise HTTPException(404, "Dit glas bestaat niet in deze groep.")
+    glass = get_glass(db, group, form.glass_id)
     split = Split(
         group_id=group.id,
         glass_id=glass.id,
