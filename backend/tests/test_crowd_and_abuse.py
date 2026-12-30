@@ -1,6 +1,7 @@
 """Drukte op een goede avond, en mensen met slechte bedoelingen."""
 
 import shutil
+import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -202,3 +203,38 @@ def test_a_later_migration_works_on_a_filled_database(
         assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []
     again = browser(create_app(settings), cookies=emile.http.cookies)
     assert [group["name"] for group in again.get("/groups").json()] == ["Vrijdag"]
+
+
+BROKEN = """
+import sqlalchemy as sa
+from alembic import op
+
+revision = "stuk"
+down_revision = "{latest}"
+
+
+def upgrade() -> None:
+    op.add_column("users", sa.Column("half", sa.String()))
+    raise RuntimeError("stroom uit")
+"""
+
+
+def test_a_failed_migration_changes_nothing(
+    join: Join, settings: Settings, tmp_path: Path
+) -> None:
+    """Anders lukt ook de herstelde migratie niet meer, en start de app nooit meer op."""
+    join("Emile")
+    migrations = tmp_path / "migrations"
+    shutil.copytree(BACKEND / "migrations", migrations)
+    config = alembic_config(settings.data_dir)
+    config.set_main_option("script_location", str(migrations))
+    latest = ScriptDirectory.from_config(config).get_current_head()
+    broken = migrations / "versions" / "stuk.py"
+    broken.write_text(BROKEN.format(latest=latest))
+    with pytest.raises(RuntimeError, match="stroom uit"):
+        command.upgrade(config, "head")
+    with sqlite3.connect(settings.database) as database:
+        columns = [row[1] for row in database.execute("PRAGMA table_info(users)")]
+        version = database.execute("SELECT version_num FROM alembic_version").fetchone()
+    assert "half" not in columns
+    assert version == (latest,)

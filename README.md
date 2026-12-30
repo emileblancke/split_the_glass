@@ -9,6 +9,7 @@ beer brand and in total.
 - `frontend/`: the app for the phone, in React and TypeScript with Vite. It measures the
   beer in the photo itself, without an outside service.
 - `backend/`: the API, in Python with FastAPI and SQLModel.
+- `server/`: scripts to make a backup and put it back.
 - `PRODUCT.md` and `DESIGN.md`: what the app does and how it looks, in Dutch.
 
 One container serves both the app and the API. The database is SQLite. The database and the
@@ -59,10 +60,11 @@ The app joins the Docker network `web` as `split-the-glass` and publishes no por
 3. In the same dashboard, turn on "Always Use HTTPS" under SSL/TLS, Edge Certificates. The
    app also sends visitors to HTTPS itself, but this does it before they reach your server.
 
-To update, also with the latest security fixes of Debian, Python and Node:
+To update, also with the latest security fixes of Debian, Python and Node. The backup comes
+first, because going back to an older version also needs the older data.
 
 ```bash
-git pull && sudo docker compose build --pull && sudo docker compose up -d
+sudo ./server/backup.sh && git pull && sudo docker compose build --pull && sudo docker compose up -d --remove-orphans
 ```
 
 `sudo docker compose down -v` erases all
@@ -97,22 +99,15 @@ sudo docker image prune
 
 ## Backup
 
-This writes everything to `split.tar.gz`, while the app keeps running:
+This writes everything to `split-DATE.tar.gz`, while the app keeps running. The file holds
+email addresses and photos, so keep it somewhere safe.
 
 ```bash
-sudo docker compose exec -T app sh -c 'rm -f /tmp/split.db && python -c "import sqlite3; sqlite3.connect(\"/data/split.db\").execute(\"VACUUM INTO \\\"/tmp/split.db\\\"\")" && tar -cz -C /tmp split.db -C /data photos' > split.tar.gz
+sudo ./server/backup.sh
 ```
 
-To put it back, which replaces what is there now:
+To put one back, which replaces what is there now. A damaged file changes nothing.
 
 ```bash
-sudo docker compose stop
-```
-
-```bash
-sudo docker compose run --rm -T app sh -c 'cd /data && rm -rf split.db* photos && tar -xz' < split.tar.gz
-```
-
-```bash
-sudo docker compose up -d
+sudo ./server/restore.sh split-DATE.tar.gz
 ```

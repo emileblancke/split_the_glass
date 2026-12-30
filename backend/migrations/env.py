@@ -32,7 +32,11 @@ with engine.connect() as connection:
         render_as_batch=True,
         compare_type=True,
         render_item=plain_types,
+        transactional_ddl=True,
     )
     with context.begin_transaction():
+        # Python begint anders pas bij de eerste rij, en dan blijft een migratie die
+        # halverwege stopt half staan. Zo verandert er alles of niets.
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
         context.run_migrations()
 engine.dispose()

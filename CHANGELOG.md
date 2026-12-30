@@ -65,6 +65,8 @@ First version.
   loaded a script from another site.
 - **A closed container**: it runs without root, can only write in its data volume, gets no
   extra rights and has a limit on memory.
+- **Backups that cannot erase anything**: a damaged backup is refused before the current data
+  is touched, and a migration that stops halfway changes nothing.
 - **Packages**: versions and hashes are fixed, install scripts do not run in the image, and
   new npm versions wait a week.
 - **No personal data in the logs**.

@@ -1,7 +1,9 @@
 # On the server. The Cloudflare Tunnel reaches this app as split-the-glass:8000 on the
 # external `web` network, so no ports are published.
 services:
-  app:
+  # This is also the name on the `web` network. A name like `app` would clash there with
+  # the other projects.
+  split-the-glass:
     build: .
     restart: unless-stopped
     # Optional. See README.md for the settings.
@@ -13,11 +15,14 @@ services:
       - data:/data
     # If someone ever gets in, they can only write in /data and get no extra rights.
     read_only: true
-    tmpfs: /tmp
+    tmpfs: /tmp:size=64m,mode=1777,noexec,nosuid,nodev
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    # Normally about 200 MB. Under attack, this app stops before the server does.
+    # Normally about 200 MB. Under attack, this app stops before the server does, and the
+    # other projects get the processor first.
     mem_limit: 1g
+    memswap_limit: 1g
+    cpu_shares: 512
     pids_limit: 200
     # Without this, the log grows without a limit.
     logging:
@@ -25,9 +30,7 @@ services:
       options:
         max-size: 10m
         max-file: "3"
-    networks:
-      web:
-        aliases: [split-the-glass]
+    networks: [web]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 30s
