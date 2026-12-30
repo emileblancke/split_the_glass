@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState } from "react"
+import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { FormError } from "./States"
 
 interface ButtonsProps {
@@ -43,8 +43,20 @@ interface QuestionProps extends ButtonsProps {
 /** De vraag zelf, in een kaart op de plaats van wat je aantikte. */
 export function Question({ title, children, ...buttons }: QuestionProps) {
   const id = useId()
+  const card = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // De vraag opent soms onder de rand van het scherm.
+    card.current?.scrollIntoView({ block: "center" })
+    card.current?.focus({ preventScroll: true })
+  }, [])
   return (
-    <div className="card card--pad" role="alertdialog" aria-labelledby={id}>
+    <div
+      ref={card}
+      className="card card--pad"
+      role="alertdialog"
+      aria-labelledby={id}
+      tabIndex={-1}
+    >
       <h2 id={id}>{title}</h2>
       <p>{children}</p>
       <ConfirmButtons {...buttons} />

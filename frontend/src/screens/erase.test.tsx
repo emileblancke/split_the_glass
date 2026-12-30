@@ -24,6 +24,8 @@ it("wist je split na bevestiging en brengt je terug", async () => {
   const { user } = renderApp(`/groepen/${groupId}/splits/${splitId}?tab=splits`, api)
   await user.click(await screen.findByRole("button", { name: "Split wissen" }))
   const question = screen.getByRole("alertdialog", { name: "Deze split wissen?" })
+  // Zo staat de vraag in beeld, en leest een schermlezer ze voor.
+  expect(question).toHaveFocus()
   await user.click(within(question).getByRole("button", { name: "Wissen" }))
   expect(await screen.findByRole("heading", { name: "Nog geen splits" })).toBeVisible()
   expect((await api.splits(groupId)).splits).toEqual([])
