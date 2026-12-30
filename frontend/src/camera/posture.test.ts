@@ -9,12 +9,13 @@ const held = ({ side = 0, forward = 0 }) => ({
   y: G * Math.cos(rad(side)) * Math.cos(rad(forward)),
   z: G * Math.sin(rad(forward)),
 })
-const posture = (gravity: { x: number; y: number; z: number }) => {
+const hold = (gravity: { x: number; y: number; z: number }) => {
   const read = createPosture()
   let seen = read(gravity)
   for (let i = 0; i < 60; i++) seen = read(gravity)
   return seen
 }
+const posture = (gravity: Parameters<typeof hold>[0]) => hold(gravity).posture
 
 describe("createPosture", () => {
   it("is recht als je de gsm rechtop houdt, ook met wat speling", () => {
@@ -27,8 +28,21 @@ describe("createPosture", () => {
     expect(posture(held({ side: -9 }))).toBe("sideways")
   })
   it("ziet dat je van boven of van onder kijkt", () => {
-    expect(posture(held({ forward: 12 }))).toBe("pitched")
-    expect(posture(held({ forward: -12 }))).toBe("pitched")
+    expect(posture(held({ forward: 36 }))).toBe("pitched")
+    expect(posture(held({ forward: -36 }))).toBe("pitched")
+  })
+  it("laat je leunen zoals nodig is om een glas op tafel in beeld te krijgen", () => {
+    expect(hold(held({ forward: 18 })).posture).toBe("level")
+    expect(hold(held({ forward: 18 })).lean).toBeCloseTo(18)
+    expect(hold(held({ forward: -8 })).lean).toBeCloseTo(-8)
+  })
+  it("kent de richting ook als het toestel de zwaartekracht omgekeerd geeft", () => {
+    const { x, y, z } = held({ forward: 18 })
+    expect(hold({ x: -x, y: -y, z: -z }).lean).toBeCloseTo(18)
+  })
+  it("is strenger met de gsm op zijn kant, want dan zit de lens laag genoeg", () => {
+    const { x, y, z } = held({ forward: 18 })
+    expect(posture({ x: y, y: x, z })).toBe("pitched")
   })
   it("werkt ook op toestellen die de zwaartekracht omgekeerd geven", () => {
     const { x, y, z } = held({ side: 2 })
@@ -41,7 +55,7 @@ describe("createPosture", () => {
   it("schrikt niet van een schokje", () => {
     const read = createPosture()
     for (let i = 0; i < 60; i++) read(held({}))
-    expect(read({ x: 4, y: 9, z: 3 })).toBe("level")
+    expect(read({ x: 4, y: 9, z: 3 }).posture).toBe("level")
   })
 })
 

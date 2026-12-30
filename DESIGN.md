@@ -103,7 +103,7 @@ Kaarten en foto's 16px, knoppen en velden 12px, kleine foto's 8px. Profielfoto's
 - **Vraag vooraf** (`components/Confirm.tsx`): een stille knop opent een kaart met de vraag, wat er verdwijnt, en twee knoppen. Links blijft alles staan, rechts staat de rode knop. De kaart schuift vanzelf in beeld.
 - **Segmentknop** (`.segments`): wisselt tussen de vier onderdelen van een groep.
 - **Foto met lijnen** (`components/PhotoLines.tsx`): amber is de split-lijn, wit is het bier, gestreept zijn rand en bodem. Amber en wit hebben een dun donker randje (`--line-edge`), anders vallen ze weg op bier en schuim. Alleen de greep sleept, zodat je over de foto kunt scrollen.
-- **Camera** (`camera/Camera.tsx`): de rand is rood of groen, met altijd een korte aanwijzing erbij. Houd je de gsm scheef, dan kan je geen foto nemen. Vraagt de telefoon toestemming voor de sensor, dan komt eerst de knop "Waterpas aanzetten". Pas daarna kan je een foto nemen. Wie weigert, speelt verder op het beeld alleen.
+- **Camera** (`camera/Camera.tsx`): de rand is rood of groen, met altijd een korte aanwijzing erbij. Houd je de gsm opzij gekanteld, of kijk je meer dan 30 graden naar beneden, dan kan je geen foto nemen. Vraagt de telefoon toestemming voor de sensor, dan komt eerst de knop "Waterpas aanzetten". Pas daarna kan je een foto nemen. Wie weigert, speelt verder op het beeld alleen.
 - **Profielfoto** (`screens/ProfilePhoto.tsx`): een ronde zoeker, gespiegeld zoals een spiegel. Daarna zie je de foto zoals anderen ze zien, en kies je "Bewaren" of "Opnieuw".
 - **Nieuwe score:** eerst zakt het bierniveau, dan verschijnt de lijn, dan de score. Dit is de enige animatie met een verhaal. Ze vervalt als het toestel om minder beweging vraagt.
 

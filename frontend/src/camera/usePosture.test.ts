@@ -16,7 +16,7 @@ it("volgt de sensor meteen als er geen toestemming nodig is", async () => {
   const { result } = renderHook(() => usePosture())
   await waitFor(() => {
     move({ x: 0, y: 9.8, z: 0 })
-    expect(result.current.posture.current).toBe("level")
+    expect(result.current.held.current.posture).toBe("level")
   })
   expect(result.current.ask).toBeNull()
 })
@@ -30,12 +30,12 @@ it("vraagt eerst om een tik als de telefoon toestemming nodig heeft", async () =
   const { result } = renderHook(() => usePosture())
   await waitFor(() => expect(result.current.ask).not.toBeNull())
   move({ x: 0, y: 9.8, z: 0 })
-  expect(result.current.posture.current).toBe("unknown")
+  expect(result.current.held.current.posture).toBe("unknown")
 
   await act(async () => result.current.ask?.())
   expect(result.current.ask).toBeNull()
   move({ x: 5, y: 8, z: 0 })
-  expect(result.current.posture.current).toBe("sideways")
+  expect(result.current.held.current.posture).toBe("sideways")
 })
 
 it("speelt verder zonder sensor als je weigert", async () => {
@@ -44,7 +44,7 @@ it("speelt verder zonder sensor als je weigert", async () => {
   const { result } = renderHook(() => usePosture())
   await act(async () => {})
   move({ x: 5, y: 8, z: 0 })
-  expect(result.current.posture.current).toBe("unknown")
+  expect(result.current.held.current.posture).toBe("unknown")
   expect(result.current.ask).toBeNull()
 })
 
@@ -53,5 +53,5 @@ it("negeert de lege meting van een computer", async () => {
   const { result } = renderHook(() => usePosture())
   await act(async () => {})
   move({ x: null, y: null, z: null })
-  expect(result.current.posture.current).toBe("unknown")
+  expect(result.current.held.current.posture).toBe("unknown")
 })

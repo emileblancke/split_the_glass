@@ -29,7 +29,7 @@ const PATIENCE_MS = 6000
 export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const camera = useCamera(video, "environment")
-  const { posture, ask } = usePosture()
+  const { held, ask } = usePosture()
   const [hint, setHint] = useState<Advice>("none")
   const [impatient, setImpatient] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -43,10 +43,10 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
     const steady = createSteadyAdvice()
     const timer = setInterval(() => {
       if (video.current?.videoWidth)
-        setHint(steady(adviceFor(assessFrame(grab(video.current)), posture.current)))
+        setHint(steady(adviceFor(assessFrame(grab(video.current)), held.current.posture)))
     }, 1000 / LOOKS_PER_SECOND)
     return () => clearInterval(timer)
-  }, [live, ask, posture])
+  }, [live, ask, held])
 
   useEffect(() => {
     if (!live) return
@@ -59,7 +59,7 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
     setBusy(true)
     setError(null)
     try {
-      onPhoto(await photoFromVideo(video.current))
+      onPhoto(await photoFromVideo(video.current, held.current.lean))
     } catch {
       setError(new Error("De foto is niet gelukt. Probeer het opnieuw."))
       setBusy(false)

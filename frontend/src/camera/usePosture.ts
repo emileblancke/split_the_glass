@@ -1,5 +1,5 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
-import { createPosture, type Posture } from "./posture"
+import { createPosture, type Held, UNKNOWN } from "./posture"
 
 /** Een iPhone en een recente Chrome vragen eerst toestemming, na een tik. */
 type AskingMotionEvent = typeof DeviceMotionEvent & {
@@ -7,14 +7,14 @@ type AskingMotionEvent = typeof DeviceMotionEvent & {
 }
 
 interface PostureSensor {
-  posture: RefObject<Posture>
+  held: RefObject<Held>
   /** Vraagt toestemming voor de sensor. Leeg als dat niet (meer) nodig is. */
   ask: (() => void) | null
 }
 
 /** Volgt met de bewegingssensor of de gsm recht gehouden wordt. */
 export function usePosture(): PostureSensor {
-  const posture = useRef<Posture>("unknown")
+  const held = useRef<Held>(UNKNOWN)
   const [listening, setListening] = useState(false)
   const [mustAsk, setMustAsk] = useState(false)
 
@@ -42,14 +42,14 @@ export function usePosture(): PostureSensor {
       const { x, y, z } = gravity ?? {}
       // Een computer zonder sensor stuurt soms een lege meting.
       if (x == null || y == null || z == null) return
-      posture.current = read({ x, y, z })
+      held.current = read({ x, y, z })
     }
     window.addEventListener("devicemotion", follow)
     return () => {
       window.removeEventListener("devicemotion", follow)
-      posture.current = "unknown"
+      held.current = UNKNOWN
     }
   }, [listening])
 
-  return { posture, ask: mustAsk ? request : null }
+  return { held, ask: mustAsk ? request : null }
 }

@@ -1,15 +1,20 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { fakeCamera } from "@/test/fakeCamera"
 import { renderGlass } from "@/vision/synthetic"
 import { Camera } from "./Camera"
 
+const camera = vi.hoisted(() => ({ halfWidth: 0, photo: vi.fn() }))
 vi.mock("./photo", () => ({
-  createFrameGrabber: () => () => renderGlass({ halfWidth: 0 }),
+  createFrameGrabber: () => () => renderGlass({ halfWidth: camera.halfWidth, noise: 4 }),
+  photoFromVideo: camera.photo,
 }))
 
-beforeEach(() => fakeCamera())
+beforeEach(() => {
+  fakeCamera()
+  camera.halfWidth = 0
+})
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -30,6 +35,22 @@ it("laat je pas een foto nemen nadat je over de waterpas gekozen hebt", async ()
   await userEvent.click(button)
   expect(screen.queryByRole("button", { name: "Waterpas aanzetten" })).toBeNull()
   expect(screen.getByRole("status")).toHaveTextContent("Zet je glas tussen de strepen")
+})
+
+it("neemt een foto met een leunende gsm en geeft door hoeveel hij leunt", async () => {
+  vi.stubGlobal("DeviceMotionEvent", class {})
+  camera.halfWidth = 0.24
+  camera.photo.mockResolvedValue({})
+  render(<Camera onPhoto={() => {}} />)
+  const shutter = await screen.findByRole("button", { name: "Foto nemen" })
+  const accelerationIncludingGravity = { x: 0, y: 9.33, z: 3.03 }
+  await waitFor(() => {
+    const event = new Event("devicemotion")
+    window.dispatchEvent(Object.assign(event, { accelerationIncludingGravity }))
+    expect(shutter).toBeEnabled()
+  })
+  await userEvent.click(shutter)
+  expect(camera.photo).toHaveBeenCalledWith(expect.anything(), expect.closeTo(18, 0))
 })
 
 it("neemt alleen foto's met de camera, je kan geen bestand kiezen", async () => {

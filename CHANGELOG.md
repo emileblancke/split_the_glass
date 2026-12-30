@@ -15,8 +15,9 @@ First version.
 - **Glasses**: a photo, a beer brand and the line to aim for.
 - **Splits**: the app's own live camera shows a red or green edge and measures the beer. The
   score goes from 100 on the line down to 0, with 5 points off per percent.
-- **No crooked glasses**: the motion sensor checks that the phone is upright, and the camera
-  checks that the glass is. Holding the phone at an angle blocks the photo.
+- **No crooked glasses**: the motion sensor checks how the phone is held, and the camera checks
+  that the glass is upright. Looking down up to 30 degrees is fine: the app straightens the
+  photo, so the score stays right. Holding the phone any other way blocks the photo.
 - **Camera only**: a photo always comes from the live camera in the app. There is no way to
   pick a file.
 - **Leaderboards**: per beer brand and in total, plus your own best splits over all your
