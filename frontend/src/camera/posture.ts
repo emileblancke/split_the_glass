@@ -5,14 +5,17 @@ type Crooked = "sideways" | "pitched"
 /** Hoe de gsm gehouden wordt, volgens de bewegingssensor. */
 export type Posture = "unknown" | "level" | Crooked
 
-/** Hoe de gsm staat, en hoeveel graden de camera naar beneden kijkt. */
+/** Hoe de gsm staat. */
 export interface Held {
   posture: Posture
+  /** Zoveel graden kijkt de camera naar beneden. */
   lean: number
+  /** Zoveel graden helt alles in beeld naar rechts, omdat de gsm opzij hangt. */
+  roll: number
 }
 
 /** Zonder sensor nemen we aan dat de gsm rechtop staat. */
-export const UNKNOWN: Held = { posture: "unknown", lean: 0 }
+export const UNKNOWN: Held = { posture: "unknown", lean: 0, roll: 0 }
 
 /** Wat de speler moet doen: uit het camerabeeld, of uit de sensor erbij. */
 export type Advice = Hint | Crooked | "glass"
@@ -23,7 +26,9 @@ interface Gravity {
   z: number
 }
 
-/** Zoveel mag de gsm opzij kantelen. */
+/** Zoveel mag de gsm opzij hangen. Dat draaien we zelf weer recht. */
+const MAX_ROLL = 10
+/** Op zijn kant zetten we niets recht, dus dan zijn we strenger. */
 const MAX_DEGREES = 5
 /**
  * De lens zit bovenaan de gsm, dus een glas op tafel past alleen tussen de strepen als
@@ -47,17 +52,20 @@ export function createPosture(): (measured: Gravity) => Held {
       y: before.y + (measured.y - before.y) * FOLLOW,
       z: before.z + (measured.z - before.z) * FOLLOW,
     }
-    // De langste as wijst naar beneden, of je de gsm nu staand of liggend houdt.
-    const across = Math.min(Math.abs(calm.x), Math.abs(calm.y))
-    const down = Math.max(Math.abs(calm.x), Math.abs(calm.y))
-    const pitch = degrees(calm.z, Math.hypot(calm.x, calm.y))
     // Een iPhone geeft alle richtingen omgekeerd, dus vergelijken we met de y-as.
+    const up = Math.sign(calm.y) || 1
+    const pitch = degrees(calm.z, Math.hypot(calm.x, calm.y))
+    if (Math.abs(calm.y) < Math.abs(calm.x)) {
+      // Op zijn kant zit de lens laag genoeg om recht vooruit te kijken.
+      const sideways = degrees(calm.y, calm.x) > MAX_DEGREES
+      const crooked = pitch > MAX_DEGREES ? "pitched" : sideways ? "sideways" : null
+      return { posture: crooked ?? "level", lean: 0, roll: 0 }
+    }
     const lean = Math.sign(calm.z * calm.y) * pitch
-    // Op zijn kant zit de lens laag genoeg om recht vooruit te kijken.
-    const standing = Math.abs(calm.y) >= Math.abs(calm.x)
-    if (pitch > (standing ? MAX_LEAN : MAX_DEGREES)) return { posture: "pitched", lean }
-    if (degrees(across, down) > MAX_DEGREES) return { posture: "sideways", lean }
-    return { posture: "level", lean: standing ? lean : 0 }
+    const roll = Math.sign(calm.x * up) * degrees(calm.x, calm.y)
+    if (pitch > MAX_LEAN) return { posture: "pitched", lean, roll }
+    if (Math.abs(roll) > MAX_ROLL) return { posture: "sideways", lean, roll }
+    return { posture: "level", lean, roll }
   }
 }
 

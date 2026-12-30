@@ -16,8 +16,9 @@ First version.
 - **Splits**: the app's own live camera shows a red or green edge and measures the beer. The
   score goes from 100 on the line down to 0, with 5 points off per percent.
 - **No crooked glasses**: the motion sensor checks how the phone is held, and the camera checks
-  that the glass is upright. Looking down up to 30 degrees is fine: the app straightens the
-  photo, so the score stays right. Holding the phone any other way blocks the photo.
+  that the glass is upright. Looking down up to 30 degrees or holding the phone up to 10
+  degrees sideways is fine: the app straightens the photo, so the score stays right. Holding
+  the phone any other way blocks the photo.
 - **Camera only**: a photo always comes from the live camera in the app. There is no way to
   pick a file.
 - **Leaderboards**: per beer brand and in total, plus your own best splits over all your
@@ -41,6 +42,10 @@ First version.
 - **Measuring happens on the phone**: the browser finds the glass and the beer in the photo
   with plain image processing, without an AI model or an outside service. The API calculates
   the score.
+- **Looking for a whole glass, not for loose edges**: the app searches for one smooth outline
+  with a round rim and a round base, as seen from the angle the motion sensor gives. The beer
+  is the line where it gets lighter over the full width of the glass. Rim, base and beer are
+  all measured on the front of the glass, so the height is right from above too.
 - **Photos on disk, not in the database**: redrawn as WebP of at most 1280 pixels, without
   location data. All photos together stay under a fixed limit, 10 GB by default. Only
   members of the group can open them.

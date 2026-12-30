@@ -1,6 +1,7 @@
 import type { Frame } from "./frame"
+import type { View } from "./view"
 
-type Rgb = readonly [number, number, number]
+export type Rgb = readonly [number, number, number]
 
 export type GlassShape = "pint" | "chalice" | "tulip"
 
@@ -32,10 +33,10 @@ export interface SyntheticGlass {
 export const LAGER: Rgb = [222, 158, 32]
 export const STOUT: Rgb = [28, 16, 12]
 export const AMBER: Rgb = [150, 66, 18]
-const FOAM: Rgb = [244, 234, 212]
+export const FOAM: Rgb = [244, 234, 212]
 
 /** Halve breedte van het glas op hoogte t (0 = bodem, 1 = rand), van 0 tot 1. */
-function outline(shape: GlassShape, t: number): number {
+export function profile(shape: GlassShape, t: number): number {
   if (shape === "pint") return 0.72 + 0.28 * t
   if (shape === "chalice") {
     if (t < 0.05) return 0.68
@@ -48,7 +49,7 @@ function outline(shape: GlassShape, t: number): number {
   return 1 - 0.26 * ((t - 0.48) / 0.52)
 }
 
-function randomizer(seed: number): () => number {
+export function randomizer(seed: number): () => number {
   let state = seed >>> 0
   return () => {
     state = (state * 1664525 + 1013904223) >>> 0
@@ -56,11 +57,14 @@ function randomizer(seed: number): () => number {
   }
 }
 
-const mix = (a: Rgb, b: Rgb, amount: number): Rgb => [
+export const mix = (a: Rgb, b: Rgb, amount: number): Rgb => [
   a[0] + (b[0] - a[0]) * amount,
   a[1] + (b[1] - a[1]) * amount,
   a[2] + (b[2] - a[2]) * amount,
 ]
+
+/** Deze tekeningen zijn plat, alsof de camera heel ver staat. */
+export const FLAT: View = { lean: 0, focal: 1e6 }
 
 /** Tekent een glas bier als pixels, voor de tests en voor de demogegevens. */
 export function renderGlass(options: SyntheticGlass = {}): Frame {
@@ -98,7 +102,7 @@ export function renderGlass(options: SyntheticGlass = {}): Frame {
     const t = (bottom * height - y) / ((bottom - top) * height)
     const inGlass = t >= 0 && t <= 1
     const shift = Math.tan((lean * Math.PI) / 180) * (y - ((top + bottom) / 2) * height)
-    const half = inGlass ? outline(shape, t) * halfWidth * width : 0
+    const half = inGlass ? profile(shape, t) * halfWidth * width : 0
     for (let x = 0; x < width; x++) {
       let color: Rgb = background
       for (const b of blocks) {

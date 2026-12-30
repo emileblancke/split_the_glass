@@ -59,7 +59,7 @@ interface FormProps {
 
 function GlassForm({ groupId, photo, brands, onRetake }: FormProps) {
   const [lines, setLines] = useState<PhotoLinesValue>(() => {
-    const { top, bottom } = readPhoto(photo.frame)
+    const { top, bottom } = readPhoto(photo.frame, photo.view)
     return { top, bottom, mark: FIRST_LINE }
   })
   const [brand, setBrand] = useState("")

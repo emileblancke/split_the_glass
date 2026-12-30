@@ -1,7 +1,8 @@
 import { Check, Ruler, TriangleAlert } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { FormError } from "@/components/States"
-import { assessFrame, GUIDE } from "@/vision/detect"
+import { assessFrame } from "@/vision/detect"
+import { GUIDE } from "@/vision/guide"
 import { CameraNote } from "./CameraNote"
 import { createFrameGrabber, type Photo, photoFromVideo } from "./photo"
 import { type Advice, adviceFor, isCrooked } from "./posture"
@@ -41,9 +42,13 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
     if (!live || ask) return
     const grab = createFrameGrabber()
     const steady = createSteadyAdvice()
+    let shown: Advice = "none"
     const timer = setInterval(() => {
-      if (video.current?.videoWidth)
-        setHint(steady(adviceFor(assessFrame(grab(video.current)), held.current.posture)))
+      if (!video.current?.videoWidth) return
+      const { frame, view } = grab(video.current, held.current)
+      const seen = assessFrame(frame, view, { wasGood: shown === "ok" })
+      shown = steady(adviceFor(seen, held.current.posture))
+      setHint(shown)
     }, 1000 / LOOKS_PER_SECOND)
     return () => clearInterval(timer)
   }, [live, ask, held])
@@ -59,7 +64,7 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
     setBusy(true)
     setError(null)
     try {
-      onPhoto(await photoFromVideo(video.current, held.current.lean))
+      onPhoto(await photoFromVideo(video.current, held.current))
     } catch {
       setError(new Error("De foto is niet gelukt. Probeer het opnieuw."))
       setBusy(false)

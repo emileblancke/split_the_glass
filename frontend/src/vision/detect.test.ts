@@ -1,27 +1,12 @@
 import { describe, expect, it } from "vitest"
-import { assessFrame, detectGlass, GUIDE } from "./detect"
-import { AMBER, LAGER, renderGlass, STOUT, tilted } from "./synthetic"
+import { assessFrame as assess } from "./detect"
+import type { Frame } from "./frame"
+import { GUIDE } from "./guide"
+import { renderScene } from "./scene"
+import { AMBER, FLAT, LAGER, renderGlass, STOUT, tilted } from "./synthetic"
 
-describe("detectGlass", () => {
-  for (const shape of ["pint", "chalice", "tulip"] as const) {
-    it(`vindt de rand en de bodem van een ${shape}`, () => {
-      const box = detectGlass(renderGlass({ shape, noise: 6 }))
-      expect(box?.top).toBeCloseTo(0.16, 1)
-      expect(Math.abs((box?.top ?? 0) - 0.16)).toBeLessThan(0.02)
-      expect(Math.abs((box?.bottom ?? 0) - 0.86)).toBeLessThan(0.02)
-      expect(Math.abs((box?.cx ?? 0) - 0.5)).toBeLessThan(0.02)
-    })
-  }
-  it("vindt geen glas op een lege tafel", () => {
-    expect(detectGlass(renderGlass({ halfWidth: 0, noise: 6 }))).toBeNull()
-  })
-  it("vindt geen glas in een rommelige achtergrond alleen", () => {
-    for (const seed of [1, 2, 3, 4, 5]) {
-      const frame = renderGlass({ halfWidth: 0, clutter: true, noise: 6, seed })
-      expect(assessFrame(frame), `seed ${seed}`).not.toBe("ok")
-    }
-  })
-})
+const assessFrame = (frame: Frame) => assess(frame, FLAT)
+const LIVE = { width: 120, height: 160 }
 
 describe("assessFrame", () => {
   it("is groen als het glas tussen de strepen staat", () => {
@@ -59,41 +44,38 @@ describe("assessFrame", () => {
   })
   const SHAPES = ["pint", "chalice", "tulip"] as const
   const BEERS = [LAGER, STOUT, AMBER]
+  const looks = [0, 12, 25].flatMap((lean) =>
+    BEERS.map((beer) => ({ beer, view: { lean, focal: 1.05 } })),
+  )
   for (const shape of SHAPES) {
-    it(`ziet dat de gsm of het glas scheef staat bij een ${shape}`, () => {
-      for (const beer of BEERS) {
-        for (const degrees of [-14, -10, -8, 8, 10, 14]) {
-          const phone = tilted(renderGlass({ shape, beer, noise: 8 }), degrees)
-          expect(assessFrame(phone), `gsm ${degrees} graden`).toBe("tilt")
-          const glass = renderGlass({ shape, beer, noise: 8, lean: degrees })
-          expect(assessFrame(glass), `glas ${degrees} graden`).toBe("tilt")
-        }
-      }
+    const turned = (degrees: number) =>
+      looks.map(({ beer, view }) =>
+        assess(tilted(renderScene({ ...LIVE, shape, beer, view }), degrees), view),
+      )
+    it(`is groen als je van boven naar een ${shape} kijkt`, () => {
+      expect(new Set(turned(0))).toEqual(new Set(["ok"]))
     })
-    it(`blijft groen als een ${shape} bijna recht staat`, () => {
-      for (const beer of BEERS) {
-        for (const degrees of [-2, 0, 2]) {
-          const scene = tilted(renderGlass({ shape, beer, noise: 8 }), degrees)
-          expect(assessFrame(scene), `${degrees} graden`).toBe("ok")
-        }
-      }
+    it(`zeurt niet over een ${shape} die bijna recht staat`, () => {
+      for (const degrees of [-5, -3, 3, 5])
+        expect(turned(degrees), `${degrees} graden`).not.toContain("tilt")
+    })
+    it(`laat een ${shape} die echt scheef staat zelden door`, () => {
+      const hints = [-15, 15].flatMap(turned)
+      expect(hints.filter((hint) => hint === "ok").length).toBeLessThanOrEqual(3)
     })
   }
-  it("laat een scheef glas ook op een druk café zelden door", () => {
+  it("blijft groen als het glas na een goed beeld een beetje verschuift", () => {
+    const moved = renderGlass({ top: 0.255, bottom: 0.955, noise: 6 })
+    expect(assess(moved, FLAT)).toBe("shift")
+    expect(assess(moved, FLAT, { wasGood: true })).toBe("ok")
+  })
+  it("noemt een recht glas op een druk café bijna nooit scheef", () => {
     const hints = SHAPES.flatMap((shape) =>
-      [1, 2, 3, 4, 5, 6, 7, 8].flatMap((seed) =>
-        [-10, 10].map((lean) => {
-          const busy = { shape, clutter: true, noise: 8, seed }
-          return {
-            leaning: assessFrame(renderGlass({ ...busy, lean })),
-            upright: assessFrame(renderGlass(busy)),
-          }
-        }),
+      Array.from({ length: 12 }, (_, seed) =>
+        assessFrame(renderGlass({ shape, clutter: true, noise: 8, seed })),
       ),
     )
-    const share = (wrong: number) => wrong / hints.length
-    expect(share(hints.filter((h) => h.leaning === "ok").length)).toBeLessThan(0.15)
-    expect(share(hints.filter((h) => h.upright === "tilt").length)).toBeLessThan(0.05)
+    expect(hints.filter((hint) => hint === "tilt").length).toBeLessThanOrEqual(1)
   })
   it("heeft strepen die in het beeld passen", () => {
     expect(GUIDE.top).toBeGreaterThan(0.1)

@@ -58,7 +58,7 @@ interface FormProps {
 }
 
 function SplitForm({ group, photo, onRetake }: FormProps) {
-  const [reading] = useState(() => readPhoto(photo.frame))
+  const [reading] = useState(() => readPhoto(photo.frame, photo.view))
   const measured = reading.level !== null
   const [lines, setLines] = useState<PhotoLinesValue>({
     top: reading.top,

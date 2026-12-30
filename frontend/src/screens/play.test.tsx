@@ -4,15 +4,20 @@ import { beforeEach, expect, it, vi } from "vitest"
 import { type Api, ApiError } from "@/api/types"
 import { fakeCamera } from "@/test/fakeCamera"
 import { EMILE, renderApp, testApi } from "@/test/renderApp"
-import { renderGlass } from "@/vision/synthetic"
+import { renderScene } from "@/vision/scene"
+import { FLAT, renderGlass } from "@/vision/synthetic"
 
 // jsdom heeft geen camera en geen canvas: we leveren de pixels zelf aan.
-const frame = vi.hoisted(() => ({ level: 0.55, halfWidth: 0.24 }))
+const shot = vi.hoisted(() => ({ level: 0.55, glass: true }))
+const VIEW = { lean: 15, focal: 1.05 }
 vi.mock("@/camera/photo", () => ({
-  createFrameGrabber: () => () => renderGlass({ noise: 4 }),
+  createFrameGrabber: () => () => ({ frame: renderGlass({ noise: 4 }), view: FLAT }),
   photoFromVideo: async () => ({
     blob: new Blob(["x"], { type: "image/jpeg" }),
-    frame: renderGlass({ width: 240, height: 320, noise: 4, ...frame }),
+    frame: shot.glass
+      ? renderScene({ level: shot.level, view: VIEW })
+      : renderGlass({ width: 240, height: 320, noise: 4, halfWidth: 0 }),
+    view: VIEW,
   }),
 }))
 
@@ -30,7 +35,7 @@ let groupId: string
 
 beforeEach(async () => {
   fakeCamera()
-  Object.assign(frame, { level: 0.55, halfWidth: 0.24 })
+  Object.assign(shot, { level: 0.55, glass: true })
   api = testApi()
   await api.register(EMILE)
   groupId = (await api.createGroup({ name: "Vrijdag", member_ids: [] })).id
@@ -85,7 +90,7 @@ it("merkt een versleepte meting als aangepast", async () => {
 
 it("laat je de lijn zelf zetten als de app geen glas vindt", async () => {
   await addGlass("Stella", 0.6)
-  frame.halfWidth = 0
+  shot.glass = false
   const { user } = renderApp(`/groepen/${groupId}/split`, api)
   await takePhoto(user)
   expect(await screen.findByText(/Zet de strepen zelf/)).toBeVisible()
@@ -97,7 +102,7 @@ it("laat je de lijn zelf zetten als de app geen glas vindt", async () => {
 
 it("weigert een score zolang niemand het bier heeft aangeduid", async () => {
   await addGlass("Stella", 0.6)
-  frame.halfWidth = 0
+  shot.glass = false
   const { user } = renderApp(`/groepen/${groupId}/split`, api)
   await takePhoto(user)
   ;(await screen.findByRole("slider", { name: "Rand" })).focus()

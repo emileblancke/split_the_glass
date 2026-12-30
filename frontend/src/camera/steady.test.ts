@@ -18,3 +18,9 @@ it("wordt weer rood als het beeld slecht blijft", () => {
 it("flikkert niet tussen twee aanwijzingen", () => {
   expect(run(["none", "far", "none", "far", "none"])).toEqual(Array(5).fill("none"))
 })
+it("noemt een glas pas scheef als het een hele seconde zo blijft", () => {
+  const good = ["ok", "ok", "ok"] as const
+  expect(run([...good, ...Array(7).fill("glass")]).at(-1)).toBe("ok")
+  expect(run([...good, ...Array(8).fill("glass")]).at(-1)).toBe("glass")
+  expect(run([...good, ...Array(7).fill("tilt")]).at(-1)).toBe("ok")
+})

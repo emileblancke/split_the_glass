@@ -39,7 +39,10 @@ Op café: vaak weinig licht, één hand vrij, rumoerig, vrienden kijken mee. Eé
 - Beeldherkenning gebeurt in de frontend of backend, nooit via een externe dienst, en zonder AI-model: enkel op basis van wat de camera ziet.
 - Een foto komt altijd uit de eigen camera van de app. Een bestand kiezen kan niet.
 - Die camera staat los van de camera-app van de telefoon. Die ziet of er een glas staat en of het goed staat.
-- De bewegingssensor controleert of de gsm recht gehouden wordt. Naar beneden kijken mag tot 30 graden, want de lens zit hoger dan het midden van een glas op tafel. De app zet de foto daarvoor recht, zodat de score blijft kloppen. Staat de gsm recht en het glas in beeld niet, dan staat het glas scheef. Zo kan je de score niet vervalsen door het glas te kantelen. Een glas dat naar de camera toe helt, ziet de app niet.
+- De bewegingssensor controleert of de gsm recht gehouden wordt. Naar beneden kijken mag tot 30 graden, want de lens zit hoger dan het midden van een glas op tafel. Opzij hangen mag tot 10 graden. De app draait en zet de foto daarvoor recht, zodat de score blijft kloppen.
+- Een glas noemt de app pas scheef als het beeld dat een volle seconde duidelijk toont. Liever een scheef glas te veel doorlaten dan zeuren over een recht glas. Een glas dat naar de camera toe helt, ziet de app niet.
+- Rand, bodem en bier meet de app op de voorkant van het glas, waar ze even ver van de camera liggen. Zo klopt de verhouding ook als je van boven kijkt.
+- De app kan zich vergissen, vooral bij een logo over de bierlijn, een hoekig glas, een bierkaartje onder het glas of licht bier zonder schuim voor een donkere achtergrond. Daarom ziet de speler altijd de strepen en kan die ze verslepen.
 - Een categorie is een biermerk, bijvoorbeeld Stella, Jupiler of Guinness.
 - Het klassement toont de beste score per categorie en in totaal.
 - In je profiel staat een persoonlijk klassement: je eigen beste splits uit alle groepen waar je nu in zit.
