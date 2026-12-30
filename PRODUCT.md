@@ -36,7 +36,9 @@ Op café: vaak weinig licht, één hand vrij, rumoerig, vrienden kijken mee. Eé
 - Elke groep heeft een inventaris van glazen. Elk glas heeft een foto, een biermerk en een split-lijn.
 - Een beurt start met het plusje in de groep: foto nemen, glas kiezen, score zien.
 - De camera kijkt live mee. Een rode rand betekent slecht gericht, een groene rand goed gericht.
-- Beeldherkenning gebeurt in de frontend of backend, nooit via een externe dienst.
+- Beeldherkenning gebeurt in de frontend of backend, nooit via een externe dienst, en zonder AI-model: enkel op basis van wat de camera ziet.
+- De app heeft een eigen camera, los van de camera-app van de telefoon. Die ziet of er een glas staat en of het goed staat.
+- De bewegingssensor controleert of de gsm recht gehouden wordt. Staat de gsm recht en het glas in beeld niet, dan staat het glas scheef. Zo kan je de score niet vervalsen door het glas te kantelen. Een glas dat naar de camera toe helt, ziet de app niet.
 - Een categorie is een biermerk, bijvoorbeeld Stella, Jupiler of Guinness.
 - Het klassement toont de beste score per categorie en in totaal.
 - In je profiel staat een persoonlijk klassement: je eigen beste splits uit alle groepen waar je nu in zit.

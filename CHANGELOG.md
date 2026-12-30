@@ -15,6 +15,8 @@ First version.
 - **Glasses**: a photo, a beer brand and the line to aim for.
 - **Splits**: the app's own live camera shows a red or green edge and measures the beer. The
   score goes from 100 on the line down to 0, with 5 points off per percent.
+- **No crooked glasses**: the motion sensor checks that the phone is upright, and the camera
+  checks that the glass is. Holding the phone at an angle blocks the photo.
 - **Leaderboards**: per beer brand and in total, plus your own best splits over all your
   groups, in your profile.
 - **On the phone**: installable from the browser.
@@ -29,8 +31,9 @@ First version.
   and easy to back up. Alembic updates the tables when the container starts.
 - **Sessions in the database**: the cookie holds a random token that scripts cannot read, and
   the database only stores its hash. Logging out ends the session at once.
-- **Measuring happens on the phone**: the browser finds the glass and the beer in the photo,
-  without an outside service. The API calculates the score.
+- **Measuring happens on the phone**: the browser finds the glass and the beer in the photo
+  with plain image processing, without an AI model or an outside service. The API calculates
+  the score.
 - **Photos on disk, not in the database**: redrawn as WebP of at most 1280 pixels, without
   location data. All photos together stay under a fixed limit, 10 GB by default. Only
   members of the group can open them.

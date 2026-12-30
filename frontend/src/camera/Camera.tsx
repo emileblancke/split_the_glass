@@ -1,14 +1,20 @@
-import { Check, ImageUp, TriangleAlert } from "lucide-react"
+import { Check, ImageUp, Ruler, TriangleAlert } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { assessFrame, GUIDE, type Hint } from "@/vision/detect"
+import { assessFrame, GUIDE } from "@/vision/detect"
 import { createSteadyHint } from "@/vision/steady"
 import { createFrameGrabber, type Photo, photoFromFile, photoFromVideo } from "./photo"
+import { type Advice, adviceFor } from "./posture"
 import { useCamera } from "./useCamera"
+import { usePosture } from "./usePosture"
 
-const HINTS: Record<Hint, string> = {
+const HINTS: Record<Advice, string> = {
   ok: "Goed zo, neem de foto",
   dark: "Te donker, zoek wat meer licht",
   none: "Zet je glas tussen de strepen",
+  sideways: "Hou je gsm recht",
+  pitched: "Hou je gsm rechtop, op de hoogte van je glas",
+  glass: "Je glas staat scheef, zet het recht",
+  tilt: "Hou je gsm en je glas recht",
   far: "Kom wat dichterbij",
   close: "Ga wat verder weg",
   center: "Zet je glas in het midden",
@@ -21,23 +27,26 @@ const PATIENCE_MS = 6000
 export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const camera = useCamera(video)
-  const [hint, setHint] = useState<Hint>("none")
+  const { posture, ask } = usePosture()
+  const [hint, setHint] = useState<Advice>("none")
   const [impatient, setImpatient] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const live = camera === "live"
   const good = live && hint === "ok"
+  // De sensor is zeker, dus een scheve gsm mag nooit. Het beeld kan zich vergissen.
+  const crooked = hint === "sideways" || hint === "pitched"
 
   useEffect(() => {
     if (!live) return
     const grab = createFrameGrabber()
-    const steady = createSteadyHint()
+    const steady = createSteadyHint<Advice>()
     const timer = setInterval(() => {
       if (video.current?.videoWidth)
-        setHint(steady(assessFrame(grab(video.current)).hint))
+        setHint(steady(adviceFor(assessFrame(grab(video.current)).hint, posture.current)))
     }, 1000 / LOOKS_PER_SECOND)
     return () => clearInterval(timer)
-  }, [live])
+  }, [live, posture])
 
   useEffect(() => {
     if (!live) return
@@ -96,6 +105,13 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
         </p>
       )}
 
+      {live && ask && (
+        <button type="button" className="btn btn--secondary" onClick={ask}>
+          <Ruler aria-hidden />
+          Waterpas aanzetten
+        </button>
+      )}
+
       <div className="camera__controls">
         <label className="btn btn--quiet camera__upload">
           <ImageUp aria-hidden />
@@ -120,7 +136,7 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
             onClick={shoot}
           />
         )}
-        {live && impatient && !good && (
+        {live && impatient && !good && !crooked && (
           <button
             type="button"
             className="btn btn--quiet"
