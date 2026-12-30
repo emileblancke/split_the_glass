@@ -7,7 +7,9 @@ from sqlmodel import create_engine
 
 def open_database(path: Path) -> Engine:
     path.parent.mkdir(parents=True, exist_ok=True)
-    engine = create_engine(f"sqlite:///{path}")
+    # Zonder limiet, want FastAPI werkt met meer threads dan er standaard verbindingen
+    # zijn. Op een drukke avond wachten die anders op elkaar tot alles vastloopt.
+    engine = create_engine(f"sqlite:///{path}", max_overflow=-1)
 
     @event.listens_for(engine, "connect")
     def prepare(connection: Connection, _record: object) -> None:
