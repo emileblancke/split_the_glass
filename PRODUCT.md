@@ -45,7 +45,7 @@ Op café: vaak weinig licht, één hand vrij, rumoerig, vrienden kijken mee. Eé
 - In je profiel staat een persoonlijk klassement: je eigen beste splits uit alle groepen waar je nu in zit.
 - Mobiel eerst, en installeerbaar op de gsm via een webmanifest.
 - *(aanname)* Score van 0 tot 100, met 100 precies op de lijn.
-- *(aanname)* Onbeperkt proberen; je beste score telt.
+- *(aanname)* Zo vaak proberen als je wilt, tot de daglimiet; je beste score telt.
 - *(aanname)* Het totaal is de som van je beste score per merk.
 - *(aanname)* Is de meting fout, dan mag de speler het niveau verslepen. De groep ziet dat de score is aangepast.
 - *(aanname)* Bij bier met schuim telt de grens tussen bier en schuim, zoals bij split the G.
