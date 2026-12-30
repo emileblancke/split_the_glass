@@ -151,8 +151,9 @@
   margin-top: 0.75rem;
 }
 
+/* Zo staat de tekst op één lijn met de rest van de kaart. */
 .mycode > .btn--quiet {
-  margin-top: 0.5rem;
+  margin: 0.5rem 0 -0.5rem -0.875rem;
 }
 
 .mycode__new {
