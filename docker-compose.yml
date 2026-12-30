@@ -11,6 +11,14 @@ services:
     volumes:
       # The database and the photos.
       - data:/data
+    # If someone ever gets in, they can only write in /data and get no extra rights.
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Normally about 200 MB. Under attack, this app stops before the server does.
+    mem_limit: 1g
+    pids_limit: 200
     # Without this, the log grows without a limit.
     logging:
       driver: json-file

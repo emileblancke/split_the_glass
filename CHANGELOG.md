@@ -63,6 +63,8 @@ First version.
 - **Only the app's own code**: the browser refuses scripts from other sites, only allows the
   camera and motion sensors, and always uses HTTPS. The page with API docs is off, because it
   loaded a script from another site.
+- **A closed container**: it runs without root, can only write in its data volume, gets no
+  extra rights and has a limit on memory.
 - **Packages**: versions and hashes are fixed, install scripts do not run in the image, and
   new npm versions wait a week.
 - **No personal data in the logs**.
