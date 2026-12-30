@@ -12,20 +12,15 @@ export interface Photo {
   frame: Frame
 }
 
-type Source = HTMLVideoElement | ImageBitmap
-
-function sizeOf(source: Source): [number, number] {
-  return source instanceof HTMLVideoElement
-    ? [source.videoWidth, source.videoHeight]
-    : [source.width, source.height]
-}
-
-function draw(source: Source, canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+function draw(
+  video: HTMLVideoElement,
+  canvas: HTMLCanvasElement,
+): CanvasRenderingContext2D {
   const context = canvas.getContext("2d", { willReadFrequently: true })
   if (!context) throw new Error("Deze browser kan geen foto's verwerken.")
-  const crop = cropTo(...sizeOf(source), PHOTO_RATIO)
+  const crop = cropTo(video.videoWidth, video.videoHeight, PHOTO_RATIO)
   context.drawImage(
-    source,
+    video,
     crop.x,
     crop.y,
     crop.width,
@@ -52,26 +47,18 @@ export function createFrameGrabber(width = 120, height = 160) {
     draw(video, canvas).getImageData(0, 0, width, height)
 }
 
-async function toPhoto(source: Source): Promise<Photo> {
+export async function photoFromVideo(video: HTMLVideoElement): Promise<Photo> {
   const canvas = canvasOf(PHOTO)
-  draw(source, canvas)
-  // Opnieuw opslaan verwijdert ook de locatie en andere gegevens uit de foto.
+  draw(video, canvas)
+  // Meet op de foto zelf: de camera loopt door, dus een volgend beeld is al anders.
+  const { width, height } = ANALYSIS
+  const small = canvasOf(ANALYSIS).getContext("2d")
+  if (!small) throw new Error("Deze browser kan geen foto's verwerken.")
+  small.drawImage(canvas, 0, 0, width, height)
+  const frame = small.getImageData(0, 0, width, height)
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/jpeg", 0.82),
   )
   if (!blob) throw new Error("De foto kon niet bewaard worden.")
-  const { width, height } = ANALYSIS
-  const frame = draw(source, canvasOf(ANALYSIS)).getImageData(0, 0, width, height)
   return { blob, url: URL.createObjectURL(blob), frame }
-}
-
-export const photoFromVideo = (video: HTMLVideoElement): Promise<Photo> => toPhoto(video)
-
-export async function photoFromFile(file: File): Promise<Photo> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" })
-  try {
-    return await toPhoto(bitmap)
-  } finally {
-    bitmap.close()
-  }
 }

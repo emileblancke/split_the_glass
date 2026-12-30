@@ -17,6 +17,8 @@ First version.
   score goes from 100 on the line down to 0, with 5 points off per percent.
 - **No crooked glasses**: the motion sensor checks that the phone is upright, and the camera
   checks that the glass is. Holding the phone at an angle blocks the photo.
+- **Camera only**: a photo always comes from the live camera in the app. There is no way to
+  pick a file.
 - **Leaderboards**: per beer brand and in total, plus your own best splits over all your
   groups, in your profile.
 - **On the phone**: installable from the browser.
@@ -42,7 +44,10 @@ First version.
 
 - **Ready for a crowd and for abuse**: any number of people can load photos at once. Only a
   photo may be a large request, at most two photos are processed at the same time, and there
-  are limits on logins, new accounts and uploads. Migrations also work on a filled database.
+  are limits on logins and new accounts. Migrations also work on a filled database.
+- **Limits on photos are settings**: the size of a photo, the number per player per day and
+  the room for all photos together come from environment variables, through Pydantic
+  settings. The server looks at the content and only accepts JPEG, PNG and WebP.
 
 ### Design
 

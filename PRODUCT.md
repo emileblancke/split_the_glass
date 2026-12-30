@@ -37,7 +37,8 @@ Op café: vaak weinig licht, één hand vrij, rumoerig, vrienden kijken mee. Eé
 - Een beurt start met het plusje in de groep: foto nemen, glas kiezen, score zien.
 - De camera kijkt live mee. Een rode rand betekent slecht gericht, een groene rand goed gericht.
 - Beeldherkenning gebeurt in de frontend of backend, nooit via een externe dienst, en zonder AI-model: enkel op basis van wat de camera ziet.
-- De app heeft een eigen camera, los van de camera-app van de telefoon. Die ziet of er een glas staat en of het goed staat.
+- Een foto komt altijd uit de eigen camera van de app. Een bestand kiezen kan niet.
+- Die camera staat los van de camera-app van de telefoon. Die ziet of er een glas staat en of het goed staat.
 - De bewegingssensor controleert of de gsm recht gehouden wordt. Staat de gsm recht en het glas in beeld niet, dan staat het glas scheef. Zo kan je de score niet vervalsen door het glas te kantelen. Een glas dat naar de camera toe helt, ziet de app niet.
 - Een categorie is een biermerk, bijvoorbeeld Stella, Jupiler of Guinness.
 - Het klassement toont de beste score per categorie en in totaal.
@@ -48,6 +49,7 @@ Op café: vaak weinig licht, één hand vrij, rumoerig, vrienden kijken mee. Eé
 - *(aanname)* Het totaal is de som van je beste score per merk.
 - *(aanname)* Is de meting fout, dan mag de speler het niveau verslepen. De groep ziet dat de score is aangepast.
 - *(aanname)* Bij bier met schuim telt de grens tussen bier en schuim, zoals bij split the G.
+- *(aanname)* Een speler mag 100 foto's nemen per 24 uur. Dat aantal is een instelling.
 - De app kan niet zien of het echt één slok was.
 - Draait in Docker op de eigen Ubuntu-server van de gebruiker, achter een Cloudflare-tunnel.
 - Nog open: wachtwoord vergeten.

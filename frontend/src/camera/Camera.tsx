@@ -1,8 +1,8 @@
-import { Check, ImageUp, Ruler, TriangleAlert } from "lucide-react"
+import { Check, Ruler, TriangleAlert } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { assessFrame, GUIDE } from "@/vision/detect"
 import { createSteadyHint } from "@/vision/steady"
-import { createFrameGrabber, type Photo, photoFromFile, photoFromVideo } from "./photo"
+import { createFrameGrabber, type Photo, photoFromVideo } from "./photo"
 import { type Advice, adviceFor } from "./posture"
 import { useCamera } from "./useCamera"
 import { usePosture } from "./usePosture"
@@ -60,7 +60,7 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
     try {
       onPhoto(await photo)
     } catch {
-      setError("Deze foto kan niet gelezen worden. Kies een andere.")
+      setError("De foto is niet gelukt. Probeer het opnieuw.")
       setBusy(false)
     }
   }
@@ -85,10 +85,7 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
         {camera === "blocked" && (
           <div className="viewfinder__note">
             <h2>Geen toegang tot de camera</h2>
-            <p>
-              Geef je browser toestemming voor de camera en open dit scherm opnieuw. Je
-              kunt ook gewoon een foto kiezen.
-            </p>
+            <p>Geef je browser toestemming voor de camera en open dit scherm opnieuw.</p>
           </div>
         )}
         {live && (
@@ -113,20 +110,6 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
       )}
 
       <div className="camera__controls">
-        <label className="btn btn--quiet camera__upload">
-          <ImageUp aria-hidden />
-          Foto kiezen
-          <input
-            type="file"
-            accept="image/*"
-            disabled={busy}
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ""
-              if (file) deliver(photoFromFile(file))
-            }}
-          />
-        </label>
         {live && (
           <button
             type="button"

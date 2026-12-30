@@ -1,24 +1,35 @@
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
+import type { UserEvent } from "@testing-library/user-event"
 import { beforeEach, expect, it, vi } from "vitest"
 import { type Api, ApiError } from "@/api/types"
+import { fakeCamera } from "@/test/fakeCamera"
 import { EMILE, renderApp, testApi } from "@/test/renderApp"
 import { renderGlass } from "@/vision/synthetic"
 
 // jsdom heeft geen camera en geen canvas: we leveren de pixels zelf aan.
 const frame = vi.hoisted(() => ({ level: 0.55, halfWidth: 0.24 }))
 vi.mock("@/camera/photo", () => ({
-  photoFromFile: async () => ({
+  createFrameGrabber: () => () => renderGlass({ noise: 4 }),
+  photoFromVideo: async () => ({
     blob: new Blob(["x"], { type: "image/jpeg" }),
     url: "data:image/jpeg;base64,eA==",
     frame: renderGlass({ width: 240, height: 320, noise: 4, ...frame }),
   }),
 }))
 
+/** Wacht tot de rand groen is en drukt dan op de sluiter. */
+async function takePhoto(user: UserEvent) {
+  const shutter = await screen.findByRole("button", { name: "Foto nemen" })
+  await waitFor(() => expect(shutter).toBeEnabled())
+  await user.click(shutter)
+}
+
 const file = new File(["x"], "glas.jpg", { type: "image/jpeg" })
 let api: Api
 let groupId: string
 
 beforeEach(async () => {
+  fakeCamera()
   localStorage.clear()
   sessionStorage.clear()
   Object.assign(frame, { level: 0.55, halfWidth: 0.24 })
@@ -32,7 +43,7 @@ const addGlass = (brand: string, line: number) =>
 
 it("voegt een glas toe met een foto, een lijn en een merk", async () => {
   const { user } = renderApp(`/groepen/${groupId}/glas`, api)
-  await user.upload(await screen.findByLabelText("Foto kiezen"), file)
+  await takePhoto(user)
   await user.type(await screen.findByLabelText("Biermerk"), "Stella")
   await user.click(screen.getByRole("button", { name: "Glas bewaren" }))
   expect(await screen.findByRole("heading", { name: "Stella" })).toBeVisible()
@@ -46,7 +57,7 @@ it("speelt een beurt van het plusje tot de score", async () => {
   await addGlass("Duvel", 0.4)
   const { user } = renderApp(`/groepen/${groupId}`, api)
   await user.click(await screen.findByRole("link", { name: "Nieuwe split" }))
-  await user.upload(await screen.findByLabelText("Foto kiezen"), file)
+  await takePhoto(user)
   await user.click(await screen.findByRole("radio", { name: "Stella" }))
   await user.click(screen.getByRole("button", { name: "Toon mijn score" }))
   expect(await screen.findByText(/te veel gedronken/)).toBeVisible()
@@ -59,7 +70,7 @@ it("speelt een beurt van het plusje tot de score", async () => {
 it("verklapt de split-lijn niet voordat je je score vraagt", async () => {
   await addGlass("Stella", 0.6)
   const { user } = renderApp(`/groepen/${groupId}/split`, api)
-  await user.upload(await screen.findByLabelText("Foto kiezen"), file)
+  await takePhoto(user)
   expect(await screen.findByRole("slider", { name: "Bier" })).toBeVisible()
   expect(screen.queryByText(/split-lijn/i)).not.toBeInTheDocument()
 })
@@ -67,7 +78,7 @@ it("verklapt de split-lijn niet voordat je je score vraagt", async () => {
 it("merkt een versleepte meting als aangepast", async () => {
   await addGlass("Stella", 0.6)
   const { user } = renderApp(`/groepen/${groupId}/split`, api)
-  await user.upload(await screen.findByLabelText("Foto kiezen"), file)
+  await takePhoto(user)
   ;(await screen.findByRole("slider", { name: "Bier" })).focus()
   await user.keyboard("{ArrowUp}")
   await user.click(screen.getByRole("button", { name: "Toon mijn score" }))
@@ -78,7 +89,7 @@ it("laat je de lijn zelf zetten als de app geen glas vindt", async () => {
   await addGlass("Stella", 0.6)
   frame.halfWidth = 0
   const { user } = renderApp(`/groepen/${groupId}/split`, api)
-  await user.upload(await screen.findByLabelText("Foto kiezen"), file)
+  await takePhoto(user)
   expect(await screen.findByText(/Zet de strepen zelf/)).toBeVisible()
   screen.getByRole("slider", { name: "Bier" }).focus()
   await user.keyboard("{ArrowDown}")
@@ -90,7 +101,7 @@ it("weigert een score zolang niemand het bier heeft aangeduid", async () => {
   await addGlass("Stella", 0.6)
   frame.halfWidth = 0
   const { user } = renderApp(`/groepen/${groupId}/split`, api)
-  await user.upload(await screen.findByLabelText("Foto kiezen"), file)
+  await takePhoto(user)
   ;(await screen.findByRole("slider", { name: "Rand" })).focus()
   await user.keyboard("{ArrowDown}")
   await user.click(screen.getByRole("button", { name: "Toon mijn score" }))
@@ -104,7 +115,7 @@ it("zegt dat je nog een glas moet kiezen", async () => {
   await addGlass("Stella", 0.6)
   await addGlass("Duvel", 0.4)
   const { user } = renderApp(`/groepen/${groupId}/split`, api)
-  await user.upload(await screen.findByLabelText("Foto kiezen"), file)
+  await takePhoto(user)
   await user.click(await screen.findByRole("button", { name: "Toon mijn score" }))
   expect(await screen.findByRole("alert")).toHaveTextContent("Kies eerst je glas.")
   await user.click(screen.getByRole("radio", { name: "Duvel" }))

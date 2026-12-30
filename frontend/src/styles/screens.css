@@ -266,36 +266,8 @@
   min-height: 5rem;
 }
 
-.camera__upload {
-  position: relative;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding-inline: 0.5rem;
-  background: transparent;
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
-.camera__upload input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.camera__upload:focus-within {
-  outline: 2px solid var(--text);
-}
-
-.camera__upload:only-child {
-  flex-direction: row;
-  grid-column: 1 / -1;
-  width: 100%;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 1rem;
-  font-weight: 600;
+.camera__controls .shutter {
+  grid-column: 2;
 }
 
 .shutter {
