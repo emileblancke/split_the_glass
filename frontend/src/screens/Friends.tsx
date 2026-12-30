@@ -1,7 +1,13 @@
 import { Share2, UserPlus } from "lucide-react"
 import { type FormEvent, useState } from "react"
 import { formatCode } from "@/api/code"
-import { useAddFriend, useFriends, useMe, useRemoveFriend } from "@/api/queries"
+import {
+  useAddFriend,
+  useChangeCode,
+  useFriends,
+  useMe,
+  useRemoveFriend,
+} from "@/api/queries"
 import type { User } from "@/api/types"
 import { Avatar } from "@/components/Avatar"
 import { Empty, Failed, FormError, Loading } from "@/components/States"
@@ -66,7 +72,43 @@ function MyCode({ code }: { code: string }) {
         Deel je link
       </button>
       <p role="status">{message}</p>
+      <NewCode />
     </section>
+  )
+}
+
+/** Voor wie iemand niet meer als vriend wil, maar die het oude ID nog heeft. */
+function NewCode() {
+  const [asking, setAsking] = useState(false)
+  const change = useChangeCode()
+  if (!asking)
+    return (
+      <button
+        type="button"
+        className="btn btn--small btn--quiet btn--muted"
+        onClick={() => setAsking(true)}
+      >
+        Nieuw ID
+      </button>
+    )
+  return (
+    <div className="mycode__new">
+      <p>Een nieuw ID maken? Je oude ID en link werken dan niet meer.</p>
+      <FormError error={change.error} />
+      <div className="buttons">
+        <button type="button" className="btn btn--small" onClick={() => setAsking(false)}>
+          Behouden
+        </button>
+        <button
+          type="button"
+          className="btn btn--small btn--danger"
+          disabled={change.isPending}
+          onClick={() => change.mutate(undefined, { onSuccess: () => setAsking(false) })}
+        >
+          Nieuw ID maken
+        </button>
+      </div>
+    </div>
   )
 }
 

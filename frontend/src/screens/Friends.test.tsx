@@ -1,5 +1,6 @@
 import { screen } from "@testing-library/react"
 import { expect, it } from "vitest"
+import { formatCode } from "@/api/code"
 import { ApiError } from "@/api/types"
 import { EMILE, renderApp, testApi } from "@/test/renderApp"
 
@@ -48,4 +49,15 @@ it("biedt zonder groepen meteen een nieuwe groep aan", async () => {
   renderApp("/groepen", { ...api, groups: async () => [] })
   expect(await screen.findByRole("heading", { name: "Nog geen groep" })).toBeVisible()
   expect(screen.getByRole("link", { name: "Nieuwe groep" })).toHaveClass("btn--primary")
+})
+it("maakt een nieuw ID, waarna het oude niet meer werkt", async () => {
+  const api = testApi()
+  const { code } = await api.register(EMILE)
+  const { user } = renderApp("/vrienden", api)
+  await user.click(await screen.findByRole("button", { name: "Nieuw ID" }))
+  expect(screen.getByText(/je oude ID en link werken dan niet meer/i)).toBeVisible()
+  await user.click(screen.getByRole("button", { name: "Nieuw ID maken" }))
+  expect(await screen.findByRole("button", { name: "Nieuw ID" })).toBeVisible()
+  expect(screen.queryByText(formatCode(code))).toBeNull()
+  await expect(api.findByCode(code)).rejects.toMatchObject({ status: 404 })
 })

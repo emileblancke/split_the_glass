@@ -99,6 +99,9 @@ export interface Api {
   register(account: NewAccount): Promise<Me>
   login(credentials: { email: string; password: string }): Promise<Me>
   logout(): Promise<void>
+  logoutEverywhere(): Promise<void>
+  /** Geeft een nieuw ID. Het oude werkt dan niet meer. */
+  changeCode(): Promise<Me>
   setPhoto(photo: Blob): Promise<Me>
   removePhoto(): Promise<Me>
 

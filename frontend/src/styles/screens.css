@@ -151,6 +151,25 @@
   margin-top: 0.75rem;
 }
 
+.mycode > .btn--quiet {
+  margin-top: 0.5rem;
+}
+
+.mycode__new {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+  margin-top: 1rem;
+}
+
+.aside {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  color: var(--muted);
+  text-align: center;
+}
+
 .person {
   grid-template-columns: auto 1fr;
   align-items: center;

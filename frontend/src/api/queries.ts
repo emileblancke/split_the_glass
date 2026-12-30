@@ -1,4 +1,5 @@
 import {
+  type QueryClient,
   queryOptions,
   useInfiniteQuery,
   useMutation,
@@ -91,6 +92,12 @@ export function useBestSplits() {
   return useQuery({ queryKey: keys.bestSplits, queryFn: () => api.bestSplits() })
 }
 
+/** Wie in- of uitlogt, mag niets meer zien van wie hier eerst speelde. */
+function startAfresh(client: QueryClient, me: Me | null) {
+  client.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== "me" })
+  client.setQueryData(keys.me, me)
+}
+
 export function useSignIn(kind: "register" | "login") {
   const api = useApi()
   const client = useQueryClient()
@@ -99,7 +106,7 @@ export function useSignIn(kind: "register" | "login") {
       kind === "register"
         ? api.register(form)
         : api.login({ email: form.email, password: form.password }),
-    onSuccess: (me) => client.setQueryData(keys.me, me),
+    onSuccess: (me) => startAfresh(client, me),
   })
 }
 
@@ -107,11 +114,9 @@ export function useLogout() {
   const api = useApi()
   const client = useQueryClient()
   return useMutation({
-    mutationFn: () => api.logout(),
-    onSuccess: () => {
-      client.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== "me" })
-      client.setQueryData(keys.me, null)
-    },
+    mutationFn: ({ everywhere }: { everywhere: boolean }) =>
+      everywhere ? api.logoutEverywhere() : api.logout(),
+    onSuccess: () => startAfresh(client, null),
   })
 }
 
@@ -124,6 +129,15 @@ export function useSetPhoto() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (photo: Blob | null) => (photo ? api.setPhoto(photo) : api.removePhoto()),
+    onSuccess: (me) => client.setQueryData(keys.me, me),
+  })
+}
+
+export function useChangeCode() {
+  const api = useApi()
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.changeCode(),
     onSuccess: (me) => client.setQueryData(keys.me, me),
   })
 }

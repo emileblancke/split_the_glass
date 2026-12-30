@@ -51,11 +51,22 @@ export function Profile() {
         type="button"
         className="btn"
         disabled={logout.isPending}
-        onClick={() => logout.mutate()}
+        onClick={() => logout.mutate({ everywhere: false })}
       >
         <LogOut aria-hidden />
         Uitloggen
       </button>
+      <div className="aside">
+        <p>Gsm kwijt? Log dan uit op al je toestellen.</p>
+        <button
+          type="button"
+          className="btn btn--small btn--quiet btn--muted"
+          disabled={logout.isPending}
+          onClick={() => logout.mutate({ everywhere: true })}
+        >
+          Overal uitloggen
+        </button>
+      </div>
     </main>
   )
 }

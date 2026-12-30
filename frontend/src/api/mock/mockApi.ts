@@ -164,6 +164,11 @@ export function createMockApi({
     if (!group) throw new ApiError(404, "Deze groep bestaat niet.")
     return group
   }
+  const logout = async () => {
+    await wait()
+    db.session = null
+    save()
+  }
   const photoUrls = (photo: Photo) => {
     const url = "url" in photo ? photo.url : demoPhoto(photo.look)
     return { photo_url: url, thumb_url: url }
@@ -238,10 +243,15 @@ export function createMockApi({
       save()
       return showMe(account)
     },
-    async logout() {
+    logout,
+    // De demo kent maar één toestel.
+    logoutEverywhere: logout,
+    async changeCode() {
       await wait()
-      db.session = null
+      const me = current()
+      me.code = newCode()
       save()
+      return showMe(me)
     },
     async setPhoto(photo) {
       await wait()
