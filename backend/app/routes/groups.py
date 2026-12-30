@@ -1,12 +1,12 @@
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 
 from fastapi import APIRouter, HTTPException
 from sqlalchemy.dialects.sqlite import insert
 from sqlmodel import Session, col, delete, select
 
 from app.deps import Db, GroupDep, MeDep
-from app.game import build_leaderboard
+from app.game import ScoredSplit, build_leaderboard
 from app.models import (
     Friendship,
     Glass,
@@ -14,7 +14,7 @@ from app.models import (
     Membership,
     Split,
     User,
-    photo_url,
+    photo_urls,
 )
 from app.schemas import (
     GlassPublic,
@@ -29,7 +29,7 @@ router = APIRouter(prefix="/groups", tags=["groepen"])
 
 
 def show_glass(glass: Glass) -> GlassPublic:
-    return GlassPublic(**glass.model_dump(), photo_url=photo_url(glass.photo_id))
+    return GlassPublic(**glass.model_dump(), **photo_urls(glass.photo_id))
 
 
 def _members(db: Session, group_ids: Iterable[str]) -> dict[str, list[UserPublic]]:
@@ -54,10 +54,16 @@ def _show(db: Session, group: Group) -> GroupPublic:
     return GroupPublic(
         id=group.id,
         name=group.name,
-        owner_id=group.owner_id,
         members=_members(db, [group.id])[group.id],
         glasses=[show_glass(glass) for glass in glasses],
     )
+
+
+def scored_splits(db: Session, group_ids: list[str]) -> Iterator[ScoredSplit]:
+    """Alleen de kolommen die tellen, want het klassement leest elke split ooit."""
+    columns = [col(getattr(Split, name)) for name in ScoredSplit._fields]
+    rows = db.exec(select(*columns).where(col(Split.group_id).in_(group_ids)))
+    return (ScoredSplit(*row) for row in rows)
 
 
 def _add_friends(db: Session, group: Group, me: User, wanted: list[str]) -> None:
@@ -89,8 +95,8 @@ def groups(me: MeDep, db: Db) -> list[GroupSummary]:
         select(Glass).where(col(Glass.group_id).in_(ids)).order_by(col(Glass.created_at))
     ):
         brands[glass.group_id][glass.brand] = None
-    splits: dict[str, list[Split]] = defaultdict(list)
-    for split in db.exec(select(Split).where(col(Split.group_id).in_(ids))):
+    splits: dict[str, list[ScoredSplit]] = defaultdict(list)
+    for split in scored_splits(db, ids):
         splits[split.group_id].append(split)
 
     def summary(group: Group) -> GroupSummary:

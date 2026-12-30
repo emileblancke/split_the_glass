@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, Response
@@ -91,4 +91,12 @@ def limit_uploads(request: Request, me: MeDep, settings: SettingsDep) -> None:
         )
 
 
-Uploads = [Depends(limit_uploads)]
+async def _slot() -> AsyncIterator[None]:
+    yield
+
+
+# Wie moet wachten, bezet zo geen thread. Anders ligt bij drukte de hele app stil.
+# Twee foto's tegelijk, want elke pixel van een foto staat even in het geheugen.
+PhotoSlot = Depends(_slot, scope="function", max_concurrency=2)
+# Elke berekening van een wachtwoord kost met opzet 64 MB geheugen.
+PasswordSlot = Depends(_slot, scope="function", max_concurrency=4)

@@ -1,5 +1,4 @@
 import io
-from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -7,9 +6,7 @@ from PIL import Image
 
 from app.main import create_app
 from app.settings import Settings
-from tests.conftest import Player, photo_bytes
-
-Join = Callable[[str], Player]
+from tests.conftest import Join, Player, photo_bytes
 
 
 def set_photo(player: Player, content: bytes | None = None):
@@ -17,10 +14,6 @@ def set_photo(player: Player, content: bytes | None = None):
     return player.http.post(
         "/auth/me/photo", files={"photo": ("photo.jpg", photo, "image/jpeg")}
     )
-
-
-def photo_of(player: Player, url: str):
-    return player.http.get(url.removeprefix("/api/v1"))
 
 
 def test_new_player_has_no_photo(join: Join) -> None:
@@ -43,16 +36,16 @@ def test_photo_shows_everywhere_the_player_does(join: Join) -> None:
     assert [member["photo_url"] for member in members] == [None, url]
     overview = noor.http.get("/groups").json()[0]["members"]
     assert [member["photo_url"] for member in overview] == [None, url]
-    assert photo_of(noor, url).status_code == 200
+    assert noor.photo(url).status_code == 200
 
 
 def test_photo_is_small_and_only_for_who_is_logged_in(join: Join) -> None:
     emile = join("Emile")
     url = set_photo(emile, photo_bytes((1200, 1200))).json()["photo_url"]
-    stored = Image.open(io.BytesIO(photo_of(emile, url).content))
+    stored = Image.open(io.BytesIO(emile.photo(url).content))
     assert (stored.format, stored.size) == ("WEBP", (320, 320))
     emile.http.post("/auth/logout")
-    assert photo_of(emile, url).status_code == 401
+    assert emile.photo(url).status_code == 401
 
 
 def test_new_photo_replaces_the_old_one(join: Join, settings: Settings) -> None:
@@ -60,7 +53,7 @@ def test_new_photo_replaces_the_old_one(join: Join, settings: Settings) -> None:
     old = set_photo(emile).json()["photo_url"]
     new = set_photo(emile).json()["photo_url"]
     assert old != new
-    assert photo_of(emile, old).status_code == 404
+    assert emile.photo(old).status_code == 404
     assert len(list(settings.photos.iterdir())) == 1
 
 
@@ -70,7 +63,7 @@ def test_photo_can_be_removed(join: Join, settings: Settings) -> None:
     for _ in range(2):
         answer = emile.http.delete("/auth/me/photo")
         assert (answer.status_code, answer.json()["photo_url"]) == (200, None)
-    assert photo_of(emile, url).status_code == 404
+    assert emile.photo(url).status_code == 404
     assert not list(settings.photos.iterdir())
 
 
@@ -81,7 +74,7 @@ def test_other_files_are_refused(join: Join, content: bytes) -> None:
     assert set_photo(emile, content).status_code in (400, 422)
     # Je oude foto blijft staan.
     assert emile.http.get("/auth/me").json()["photo_url"] == url
-    assert photo_of(emile, url).status_code == 200
+    assert emile.photo(url).status_code == 200
 
 
 def test_two_new_photos_at_the_same_time_leave_one(

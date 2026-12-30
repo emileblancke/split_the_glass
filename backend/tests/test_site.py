@@ -3,12 +3,11 @@ from pathlib import Path
 
 import pytest
 from alembic import command
-from alembic.config import Config
 from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.settings import Settings
-from tests.conftest import BACKEND, Player
+from tests.conftest import Player, alembic_config
 
 
 @pytest.fixture
@@ -59,9 +58,7 @@ def test_health(site: TestClient) -> None:
 
 
 def test_migrations_match_the_models(settings: Settings) -> None:
-    config = Config(BACKEND / "alembic.ini")
-    config.attributes["data_dir"] = settings.data_dir
-    command.check(config)
+    command.check(alembic_config(settings.data_dir))
 
 
 def test_many_people_at_once(app) -> None:
@@ -80,4 +77,4 @@ def test_many_people_at_once(app) -> None:
             for player in (emile, noor) * 10
         ]
     assert {s.result().status_code for s in splits} == {201}
-    assert len(emile.http.get(f"/groups/{group_id}/splits").json()) == 20
+    assert len(emile.http.get(f"/groups/{group_id}/splits").json()["splits"]) == 20

@@ -1,7 +1,6 @@
 from datetime import timedelta
-from threading import Lock
 
-from fastapi import APIRouter, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, HTTPException, Request, Response
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, delete, select
 
@@ -10,13 +9,13 @@ from app.deps import (
     Db,
     Login,
     MeDep,
+    PasswordSlot,
     Photos,
     SettingsDep,
-    Uploads,
     set_cookie,
 )
 from app.models import LoginSession, User, now
-from app.photos import PhotoStore
+from app.routes.uploads import change_photo
 from app.schemas import Credentials, MePublic, NewAccount
 from app.security import (
     Throttle,
@@ -31,9 +30,6 @@ from app.settings import Settings
 router = APIRouter(prefix="/auth", tags=["account"])
 
 RENEW_AFTER = timedelta(days=30)
-# In de app is een profielfoto nooit groter dan 112 pixels, op een scherp scherm 320.
-PROFILE_PHOTO_SIDE = 320
-_changing_photo = Lock()
 
 
 def _client(request: Request) -> str:
@@ -58,7 +54,9 @@ def _log_in(
     set_cookie(request, response, settings, token)
 
 
-@router.post("/register", status_code=201, response_model=MePublic)
+@router.post(
+    "/register", status_code=201, response_model=MePublic, dependencies=[PasswordSlot]
+)
 def register(
     account: NewAccount,
     request: Request,
@@ -89,7 +87,7 @@ def register(
     return user
 
 
-@router.post("/login", response_model=MePublic)
+@router.post("/login", response_model=MePublic, dependencies=[PasswordSlot])
 def login(
     credentials: Credentials,
     request: Request,
@@ -143,24 +141,6 @@ def me(
     return user
 
 
-def _change_photo(db: Session, photos: PhotoStore, user: User, new: str | None) -> User:
-    # Eén tegelijk, anders ruimen twee nieuwe foto's allebei dezelfde oude op.
-    with _changing_photo:
-        db.refresh(user)
-        old, user.photo_id = user.photo_id, new
-        db.add(user)
-        db.commit()
-    if old:
-        photos.remove(old)
-    return user
-
-
-@router.post("/me/photo", response_model=MePublic, dependencies=Uploads)
-def set_photo(photo: UploadFile, user: MeDep, db: Db, photos: Photos) -> User:
-    new = photos.save(photo.file, longest_side=PROFILE_PHOTO_SIDE)
-    return _change_photo(db, photos, user, new)
-
-
 @router.delete("/me/photo", response_model=MePublic)
 def remove_photo(user: MeDep, db: Db, photos: Photos) -> User:
-    return _change_photo(db, photos, user, None)
+    return change_photo(db, photos, user, None)

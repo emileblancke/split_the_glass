@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Annotated, Self
 
+from fastapi import UploadFile
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -27,11 +28,12 @@ class UserPublic(BaseModel):
 
     id: str
     name: str
-    code: str
     photo_url: str | None
 
 
 class MePublic(UserPublic):
+    code: str
+    """Alleen voor jezelf: met dit ID wordt iemand meteen je vriend."""
     email: str
 
 
@@ -79,6 +81,8 @@ class Edges(BaseModel):
 
 
 class PhotoForm(Edges):
+    photo: UploadFile
+
     @model_validator(mode="after")
     def rim_above_base(self) -> Self:
         if self.top >= self.bottom:
@@ -86,12 +90,12 @@ class PhotoForm(Edges):
         return self
 
 
-class GlassForm(PhotoForm):
+class NewGlass(PhotoForm):
     brand: Name
     line: Fraction
 
 
-class SplitForm(PhotoForm):
+class NewSplit(PhotoForm):
     glass_id: Id
     level: Fraction
     adjusted: bool
@@ -102,14 +106,13 @@ class GlassPublic(Edges):
     brand: str
     line: float
     photo_url: str
+    thumb_url: str
     added_by: str
-    created_at: datetime
 
 
 class GroupPublic(BaseModel):
     id: str
     name: str
-    owner_id: str
     members: list[UserPublic]
     glasses: list[GlassPublic]
 
@@ -134,7 +137,15 @@ class SplitPublic(Edges):
     adjusted: bool
     score: float
     photo_url: str
+    thumb_url: str
     created_at: datetime
+
+
+class SplitPage(BaseModel):
+    """De nieuwste eerst. Met het laatste id als `before` krijg je de volgende."""
+
+    splits: list[SplitPublic]
+    more: bool
 
 
 class BestSplit(SplitPublic):
@@ -147,13 +158,21 @@ class Entry(BaseModel):
     rank: int
 
 
+class BrandEntry(Entry):
+    """Met de split erbij waarmee iemand hier staat."""
+
+    split_id: str
+    line: float
+    level: float
+
+
 class TotalEntry(Entry):
     brands_played: int
 
 
 class BrandBoard(BaseModel):
     brand: str
-    entries: list[Entry]
+    entries: list[BrandEntry]
 
 
 class Leaderboard(BaseModel):

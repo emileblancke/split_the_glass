@@ -1,13 +1,13 @@
 """Drukte op een goede avond, en mensen met slechte bedoelingen."""
 
 import shutil
-from collections.abc import Callable
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 
 import pytest
 from alembic import command
-from alembic.config import Config
 from alembic.script import ScriptDirectory
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -17,17 +17,7 @@ from app.db import open_database
 from app.main import create_app
 from app.security import Throttle
 from app.settings import Settings
-from tests.conftest import BACKEND, EDGES, Player, photo_bytes
-
-Join = Callable[[str], Player]
-
-
-def upload(player: Player, group_id: str, content: bytes):
-    return player.http.post(
-        f"/groups/{group_id}/glasses",
-        data={"brand": "Stella", "line": 0.6, **EDGES},
-        files={"photo": ("photo.jpg", content, "image/jpeg")},
-    )
+from tests.conftest import BACKEND, Join, Player, alembic_config, browser, photo_bytes
 
 
 def test_more_people_at_once_than_a_standard_pool_can_take(settings: Settings) -> None:
@@ -38,21 +28,61 @@ def test_more_people_at_once_than_a_standard_pool_can_take(settings: Settings) -
     engine.dispose()
 
 
-def test_only_a_photo_may_be_large(app: FastAPI) -> None:
-    http = TestClient(app, base_url="https://split.example.com/api/v1")
+def test_only_a_photo_may_be_large(http: TestClient) -> None:
     body = '{"email": [' + "[]," * 100_000 + "[]]}"
     answer = http.post(
         "/auth/login", content=body, headers={"content-type": "application/json"}
     )
     assert answer.status_code == 413
-    assert answer.json()["detail"] == "Dit bericht is te groot."
+    # De afzender kiest zelf welk type hij opgeeft, dus dat mag niet uitmaken.
+    answer = http.post(
+        "/auth/login",
+        content=body,
+        headers={"content-type": "multipart/form-data; boundary=x"},
+    )
+    assert answer.status_code == 413
+
+
+def test_a_queue_of_photos_or_logins_does_not_stop_the_rest(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FastAPI heeft veertig threads. Wie op zijn beurt wacht, mag er geen bezetten."""
+    emile = Player(app, "Emile")
+    app.state.login_attempts.limit = 1000
+    go = Event()
+
+    def slow(*_args: object) -> bool:
+        go.wait(20)
+        return False
+
+    monkeypatch.setattr("app.routes.accounts.password_matches", slow)
+    with browser(app) as http, ThreadPoolExecutor(60) as pool:
+        logins = [
+            pool.submit(
+                http.post,
+                "/auth/login",
+                json={"email": f"{i}@example.com", "password": "raad"},
+            )
+            for i in range(50)
+        ]
+        time.sleep(0.5)
+        me = pool.submit(http.get, "/auth/me", headers={"cookie": cookie_of(emile)})
+        try:
+            assert me.result(timeout=5).status_code == 200
+        finally:
+            go.set()
+        assert {login.result().status_code for login in logins} == {401}
+
+
+def cookie_of(player: Player) -> str:
+    return "; ".join(f"{name}={value}" for name, value in player.http.cookies.items())
 
 
 def test_small_file_with_a_huge_picture_is_refused(join: Join) -> None:
     emile = join("Emile")
     content = photo_bytes((5000, 5000), "PNG")
     assert len(content) < 200_000
-    assert upload(emile, emile.new_group(), content).status_code == 400
+    assert emile.upload(emile.new_group(), content).status_code == 400
 
 
 def test_photo_with_damaged_details_gives_a_clear_message(join: Join) -> None:
@@ -63,7 +93,7 @@ def test_photo_with_damaged_details_gives_a_clear_message(join: Join) -> None:
     content = bytearray(photo_bytes(exif=exif.tobytes()))
     # Eén verkeerde byte in de naam van het eerste veld, en Pillow struikelt.
     content[content.index(b"Exif\0\0") + 6 + 11] = 0
-    answer = upload(emile, emile.new_group(), bytes(content))
+    answer = emile.upload(emile.new_group(), bytes(content))
     assert answer.status_code == 400
     assert answer.json()["detail"].startswith("Deze foto kan niet gelezen worden.")
 
@@ -77,9 +107,10 @@ def test_strange_member_id_is_refused(join: Join) -> None:
     assert answer.status_code == 422
 
 
-def test_guessing_with_other_addresses_is_stopped_too(app: FastAPI) -> None:
+def test_guessing_with_other_addresses_is_stopped_too(
+    app: FastAPI, http: TestClient
+) -> None:
     app.state.login_attempts.limit = 3
-    http = TestClient(app, base_url="https://split.example.com/api/v1")
     codes = [
         http.post(
             "/auth/login", json={"email": f"{i}@example.com", "password": "raad"}
@@ -132,8 +163,7 @@ def test_throttle_holds_when_everyone_tries_at_once() -> None:
 
 
 @pytest.mark.parametrize("email", ["cafe\u0301@example.com", "a@xn--bcher-kva.example"])
-def test_who_can_register_can_also_log_in(app: FastAPI, email: str) -> None:
-    http = TestClient(app, base_url="https://split.example.com/api/v1")
+def test_who_can_register_can_also_log_in(http: TestClient, email: str) -> None:
     account = {"name": "Emile", "email": email, "password": "lekker-pintje"}
     assert http.post("/auth/register", json=account).status_code == 201
     assert http.post("/auth/login", json=account).status_code == 200
@@ -162,8 +192,7 @@ def test_a_later_migration_works_on_a_filled_database(
     emile.new_group()
     migrations = tmp_path / "migrations"
     shutil.copytree(BACKEND / "migrations", migrations)
-    config = Config(BACKEND / "alembic.ini")
-    config.attributes["data_dir"] = settings.data_dir
+    config = alembic_config(settings.data_dir)
     config.set_main_option("script_location", str(migrations))
     latest = ScriptDirectory.from_config(config).get_current_head()
     (migrations / "versions" / "proef.py").write_text(CHANGE_USERS.format(latest=latest))
@@ -171,10 +200,5 @@ def test_a_later_migration_works_on_a_filled_database(
 
     with open_database(settings.database).connect() as connection:
         assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []
-    again = Player.__new__(Player)
-    again.http = TestClient(
-        create_app(settings),
-        base_url="https://split.example.com/api/v1",
-        cookies=emile.http.cookies,
-    )
-    assert [group["name"] for group in again.http.get("/groups").json()] == ["Vrijdag"]
+    again = browser(create_app(settings), cookies=emile.http.cookies)
+    assert [group["name"] for group in again.get("/groups").json()] == ["Vrijdag"]

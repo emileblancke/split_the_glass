@@ -3,9 +3,10 @@
 import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from datetime import datetime
+from typing import NamedTuple
 
-from app.models import Split
-from app.schemas import BrandBoard, Entry, Leaderboard, TotalEntry
+from app.schemas import BrandBoard, BrandEntry, Leaderboard, TotalEntry
 
 POINTS_PER_PERCENT = 5
 
@@ -15,6 +16,19 @@ def score_for(*, line: float, level: float) -> float:
     score = max(0.0, 100 - percent_off * POINTS_PER_PERCENT)
     # Halven gaan naar boven, zoals Math.round in de app.
     return math.floor(score * 10 + 0.5) / 10
+
+
+class ScoredSplit(NamedTuple):
+    """Alleen wat het klassement van een split nodig heeft."""
+
+    id: str
+    group_id: str
+    user_id: str
+    brand: str
+    line: float
+    level: float
+    score: float
+    created_at: datetime
 
 
 @dataclass
@@ -29,8 +43,8 @@ def _ranks(scores: Sequence[float]) -> list[int]:
     return [scores.index(score) + 1 for score in scores]
 
 
-def build_leaderboard(splits: Iterable[Split]) -> Leaderboard:
-    best_by_brand: dict[str, dict[str, Split]] = {}
+def build_leaderboard(splits: Iterable[ScoredSplit]) -> Leaderboard:
+    best_by_brand: dict[str, dict[str, ScoredSplit]] = {}
     for split in sorted(splits, key=lambda s: s.created_at):
         best = best_by_brand.setdefault(split.brand, {})
         if split.user_id not in best or split.score > best[split.user_id].score:
@@ -49,7 +63,14 @@ def build_leaderboard(splits: Iterable[Split]) -> Leaderboard:
             BrandBoard(
                 brand=brand,
                 entries=[
-                    Entry(user_id=split.user_id, score=split.score, rank=rank)
+                    BrandEntry(
+                        user_id=split.user_id,
+                        score=split.score,
+                        rank=rank,
+                        split_id=split.id,
+                        line=split.line,
+                        level=split.level,
+                    )
                     for split, rank in zip(ordered, ranks, strict=True)
                 ],
             )

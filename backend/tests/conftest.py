@@ -1,6 +1,7 @@
 import io
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic import command
@@ -16,17 +17,21 @@ BACKEND = Path(__file__).parent.parent
 EDGES = {"top": 0.16, "bottom": 0.86}
 
 
-def migrate(data_dir: Path) -> None:
+def alembic_config(data_dir: Path) -> Config:
     config = Config(BACKEND / "alembic.ini")
     config.attributes["data_dir"] = data_dir
-    command.upgrade(config, "head")
+    return config
+
+
+def browser(app: FastAPI, **options: Any) -> TestClient:
+    return TestClient(app, base_url="https://split.example.com/api/v1", **options)
 
 
 @pytest.fixture(scope="session")
 def empty_database(tmp_path_factory: pytest.TempPathFactory) -> bytes:
     """Eén keer migreren, elke test begint met een kopie."""
     folder = tmp_path_factory.mktemp("leeg")
-    migrate(folder)
+    command.upgrade(alembic_config(folder), "head")
     return (folder / "split.db").read_bytes()
 
 
@@ -51,7 +56,7 @@ class Player:
     """Een speler met een eigen browser."""
 
     def __init__(self, app: FastAPI, name: str) -> None:
-        self.http = TestClient(app, base_url="https://split.example.com/api/v1")
+        self.http = browser(app)
         self.email = f"{name.lower()}@example.com"
         answer = self.http.post(
             "/auth/register",
@@ -72,12 +77,18 @@ class Player:
         assert answer.status_code == 201, answer.text
         return answer.json()["id"]
 
-    def add_glass(self, group_id: str, brand: str = "Stella", line: float = 0.6):
+    def upload(self, group_id: str, content: bytes, **fields: object):
         return self.http.post(
             f"/groups/{group_id}/glasses",
-            data={"brand": brand, "line": line, **EDGES},
-            files={"photo": ("photo.jpg", photo_bytes(), "image/jpeg")},
+            data={"brand": "Stella", "line": 0.6, **EDGES, **fields},
+            files={"photo": ("photo.jpg", content, "image/jpeg")},
         )
+
+    def add_glass(self, group_id: str, brand: str = "Stella", line: float = 0.6):
+        return self.upload(group_id, photo_bytes(), brand=brand, line=line)
+
+    def photo(self, url: str):
+        return self.http.get(url.removeprefix("/api/v1"))
 
     def split(self, group_id: str, glass_id: str, level: float, adjusted: bool = False):
         return self.http.post(
@@ -92,6 +103,14 @@ class Player:
         )
 
 
+Join = Callable[[str], Player]
+
+
 @pytest.fixture
-def join(app: FastAPI) -> Callable[[str], Player]:
+def http(app: FastAPI) -> TestClient:
+    return browser(app)
+
+
+@pytest.fixture
+def join(app: FastAPI) -> Join:
     return lambda name: Player(app, name)

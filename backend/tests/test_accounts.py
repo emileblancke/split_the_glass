@@ -15,11 +15,6 @@ EMILE = {
 }
 
 
-@pytest.fixture
-def http(app: FastAPI) -> TestClient:
-    return TestClient(app, base_url="https://split.example.com/api/v1")
-
-
 def test_new_account_is_logged_in(http: TestClient) -> None:
     answer = http.post("/auth/register", json=EMILE)
     assert answer.status_code == 201

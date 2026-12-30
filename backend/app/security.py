@@ -2,13 +2,11 @@ import hashlib
 import secrets
 import time
 from collections import defaultdict, deque
-from threading import Lock, Semaphore
+from threading import Lock
 
 from pwdlib import PasswordHash
 
 _hasher = PasswordHash.recommended()
-# Elke berekening kost met opzet 64 MB geheugen, dus niet te veel tegelijk.
-_hashing = Semaphore(4)
 # Hiertegen controleren we als een account niet bestaat, zodat het even lang duurt.
 _NOBODY = _hasher.hash(secrets.token_urlsafe())
 
@@ -17,13 +15,11 @@ _CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
 
 def hash_password(password: str) -> str:
-    with _hashing:
-        return _hasher.hash(password)
+    return _hasher.hash(password)
 
 
 def password_matches(password: str, password_hash: str | None) -> bool:
-    with _hashing:
-        return _hasher.verify(password, password_hash or _NOBODY)
+    return _hasher.verify(password, password_hash or _NOBODY)
 
 
 def new_token() -> str:

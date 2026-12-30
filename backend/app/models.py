@@ -20,6 +20,11 @@ def photo_url(photo_id: str) -> str:
     return f"/api/v1/photos/{photo_id}"
 
 
+def photo_urls(photo_id: str) -> dict[str, str]:
+    url = photo_url(photo_id)
+    return {"photo_url": url, "thumb_url": f"{url}/small"}
+
+
 class UtcDateTime(TypeDecorator[datetime]):
     """SQLite bewaart geen tijdzone. Alles gaat er als UTC in en komt er zo uit."""
 

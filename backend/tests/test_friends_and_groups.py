@@ -1,10 +1,6 @@
-from collections.abc import Callable
-
 import pytest
 
-from tests.conftest import Player
-
-Join = Callable[[str], Player]
+from tests.conftest import Join, Player
 
 
 @pytest.fixture
@@ -25,12 +21,8 @@ def names(answer) -> list[str]:
 def test_friendship_goes_both_ways(emile: Player, noor: Player) -> None:
     typed = f" {noor.code[:4].lower()}-{noor.code[4:].lower()} "
     answer = emile.http.post("/friends", json={"code": typed})
-    assert answer.json() == {
-        "id": noor.id,
-        "name": "Noor",
-        "code": noor.code,
-        "photo_url": None,
-    }
+    # Haar ID staat er niet bij: daarmee kan je iemand meteen als vriend toevoegen.
+    assert answer.json() == {"id": noor.id, "name": "Noor", "photo_url": None}
     assert names(emile.http.get("/friends")) == ["Noor"]
     assert names(noor.http.get("/friends")) == ["Emile"]
 
@@ -76,10 +68,9 @@ def test_group_with_friends_includes_yourself(emile: Player, noor: Player) -> No
     )
     group = answer.json()
     assert group["name"] == "Vrijdag"
-    assert group["owner_id"] == emile.id
     assert group["glasses"] == []
     assert [member["name"] for member in group["members"]] == ["Emile", "Noor"]
-    assert set(group["members"][0]) == {"id", "name", "code", "photo_url"}
+    assert set(group["members"][0]) == {"id", "name", "photo_url"}
     assert noor.http.get(f"/groups/{group['id']}").json() == group
 
 

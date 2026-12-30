@@ -1,13 +1,9 @@
-from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.game import build_leaderboard, score_for
-from app.models import Split
-from tests.conftest import Player
-
-Join = Callable[[str], Player]
+from app.game import ScoredSplit, build_leaderboard, score_for
+from tests.conftest import Join
 
 
 # Dezelfde voorbeelden als frontend/src/game/score.test.ts.
@@ -25,19 +21,15 @@ def test_score(line: float, level: float, score: float) -> None:
     assert score_for(line=line, level=level) == score
 
 
-def played(user: str, brand: str, score: float, day: int = 1) -> Split:
-    return Split(
+def played(user: str, brand: str, score: float, day: int = 1) -> ScoredSplit:
+    return ScoredSplit(
+        id=f"{user}-{brand}-{score}",
         group_id="g",
-        glass_id="g",
         user_id=user,
         brand=brand,
         line=0,
         level=0,
-        adjusted=False,
         score=score,
-        top=0,
-        bottom=1,
-        photo_id="p",
         created_at=datetime(2026, 12, 1, tzinfo=UTC) + timedelta(days=day),
     )
 
@@ -102,18 +94,36 @@ def test_a_round_from_split_to_leaderboard(join: Join) -> None:
     assert split["user_id"] == emile.id
     noor.split(group_id, glass["id"], 0.59, adjusted=True)
 
-    newest_first = emile.http.get(f"/groups/{group_id}/splits").json()
+    answer = emile.http.get(f"/groups/{group_id}/splits").json()
+    newest_first = answer["splits"]
+    assert answer["more"] is False
     assert [s["score"] for s in newest_first] == [95, 85]
     assert newest_first[0]["adjusted"] is True
     assert newest_first[1] == split
+    detail = emile.http.get(f"/groups/{group_id}/splits/{split['id']}")
+    assert detail.json() == split
 
     assert emile.http.get(f"/groups/{group_id}/leaderboard").json() == {
         "brands": [
             {
                 "brand": "Stella",
                 "entries": [
-                    {"user_id": noor.id, "score": 95, "rank": 1},
-                    {"user_id": emile.id, "score": 85, "rank": 2},
+                    {
+                        "user_id": noor.id,
+                        "score": 95,
+                        "rank": 1,
+                        "split_id": newest_first[0]["id"],
+                        "line": 0.6,
+                        "level": 0.59,
+                    },
+                    {
+                        "user_id": emile.id,
+                        "score": 85,
+                        "rank": 2,
+                        "split_id": split["id"],
+                        "line": 0.6,
+                        "level": 0.57,
+                    },
                 ],
             }
         ],
@@ -122,6 +132,34 @@ def test_a_round_from_split_to_leaderboard(join: Join) -> None:
             {"user_id": emile.id, "score": 85, "rank": 2, "brands_played": 1},
         ],
     }
+
+
+def test_splits_come_in_pages(join: Join, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.routes.play.SPLITS_SHOWN", 2)
+    emile = join("Emile")
+    group_id = emile.new_group()
+    glass_id = emile.add_glass(group_id).json()["id"]
+    made = [emile.split(group_id, glass_id, 0.5).json()["id"] for _ in range(5)]
+    seen, before = [], ""
+    while True:
+        page = emile.http.get(f"/groups/{group_id}/splits{before}").json()
+        seen += [split["id"] for split in page["splits"]]
+        if not page["more"]:
+            break
+        before = f"?before={seen[-1]}"
+    assert seen == made[::-1]
+
+
+def test_one_split_only_inside_its_own_group(join: Join) -> None:
+    emile = join("Emile")
+    friday, saturday = emile.new_group("Vrijdag"), emile.new_group("Zaterdag")
+    glass_id = emile.add_glass(friday).json()["id"]
+    split_id = emile.split(friday, glass_id, 0.5).json()["id"]
+    assert emile.http.get(f"/groups/{friday}/splits/{split_id}").status_code == 200
+    for path in (f"{saturday}/splits/{split_id}", f"{friday}/splits/x"):
+        answer = emile.http.get(f"/groups/{path}")
+        assert answer.status_code == 404
+        assert answer.json()["detail"] == "Deze split bestaat niet."
 
 
 def test_overview_shows_where_you_stand(join: Join) -> None:
