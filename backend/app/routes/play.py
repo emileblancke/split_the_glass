@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from sqlmodel import Session, col, select
 
-from app.deps import Db, GroupDep, MeDep, Photos
+from app.deps import Db, GroupDep, MeDep, Photos, SettingsDep
 from app.game import build_leaderboard, score_for
 from app.models import Glass, Group, Membership, Split
 from app.photos import PhotoStore
@@ -37,10 +37,14 @@ def _keep(db: Session, photos: PhotoStore, item: Glass | Split) -> None:
         raise
 
 
-def limit_uploads(request: Request, me: MeDep) -> None:
+def limit_uploads(request: Request, me: MeDep, settings: SettingsDep) -> None:
     """Zo kan één speler de opslag niet in één keer vullen."""
     if not request.app.state.uploads.allow(me.id):
-        raise HTTPException(429, "Dat zijn veel foto's na elkaar. Wacht even.")
+        raise HTTPException(
+            429,
+            f"Je hebt vandaag al {settings.max_photos_per_day} foto's genomen. "
+            "Morgen kan je weer spelen.",
+        )
 
 
 Uploads = [Depends(limit_uploads)]

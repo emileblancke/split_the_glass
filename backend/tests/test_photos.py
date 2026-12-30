@@ -76,7 +76,19 @@ def test_photo_becomes_small_and_loses_its_location(
     assert len(list(settings.photos.iterdir())) == 1
 
 
-@pytest.mark.parametrize("content", [b"", b"geen foto", b"<svg></svg>"])
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"",
+        b"geen foto",
+        b"<svg></svg>",
+        b"%PDF-1.7 een document",
+        b"PK\x03\x04 een zipbestand",
+        photo_bytes(kind="GIF"),
+        photo_bytes(kind="BMP"),
+        photo_bytes(kind="TIFF"),
+    ],
+)
 def test_other_files_are_refused(join: Join, settings: Settings, content: bytes) -> None:
     emile = join("Emile")
     answer = upload(emile, emile.new_group(), content)
@@ -87,9 +99,17 @@ def test_other_files_are_refused(join: Join, settings: Settings, content: bytes)
 
 def test_far_too_large_upload_is_stopped(join: Join) -> None:
     emile = join("Emile")
-    answer = upload(emile, emile.new_group(), b"x" * (12 * 1024 * 1024))
+    # De app stuurt zelf een paar honderd kB.
+    answer = upload(emile, emile.new_group(), b"x" * (3 * 1024 * 1024))
     assert answer.status_code == 413
-    assert answer.json()["detail"] == "Deze foto is te groot. Kies een kleinere."
+    assert answer.json()["detail"] == "Deze foto is te groot."
+
+
+@pytest.mark.parametrize("kind", ["JPEG", "PNG", "WEBP"])
+def test_photos_are_accepted(join: Join, kind: str) -> None:
+    emile = join("Emile")
+    answer = upload(emile, emile.new_group(), photo_bytes(kind=kind))
+    assert answer.status_code == 201
 
 
 @pytest.mark.parametrize(

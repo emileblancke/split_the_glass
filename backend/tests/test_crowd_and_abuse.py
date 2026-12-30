@@ -96,8 +96,14 @@ def test_logging_in_often_is_not_guessing(join: Join) -> None:
     assert codes == {200}
 
 
-def test_one_player_cannot_fill_the_storage_in_one_go(app: FastAPI) -> None:
-    app.state.uploads.limit = 2
+def test_photos_per_day_is_a_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert Settings().max_photos_per_day == 100
+    monkeypatch.setenv("MAX_PHOTOS_PER_DAY", "25")
+    assert Settings().max_photos_per_day == 25
+
+
+def test_each_player_has_a_number_of_photos_per_day(settings: Settings) -> None:
+    app = create_app(settings.model_copy(update={"max_photos_per_day": 2}))
     emile, noor = Player(app, "Emile"), Player(app, "Noor")
     emile.befriend(noor)
     group_id = emile.new_group("Vrijdag", noor)
@@ -105,7 +111,9 @@ def test_one_player_cannot_fill_the_storage_in_one_go(app: FastAPI) -> None:
     assert emile.split(group_id, glass_id, 0.5).status_code == 201
     answer = emile.split(group_id, glass_id, 0.5)
     assert answer.status_code == 429
-    assert answer.json()["detail"] == "Dat zijn veel foto's na elkaar. Wacht even."
+    assert answer.json()["detail"] == (
+        "Je hebt vandaag al 2 foto's genomen. Morgen kan je weer spelen."
+    )
     assert noor.split(group_id, glass_id, 0.5).status_code == 201
 
 

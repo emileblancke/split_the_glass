@@ -11,6 +11,8 @@ from PIL import Image, ImageOps
 # Een foto van een gsm wordt zo gemiddeld ongeveer 60 kB.
 LONGEST_SIDE = 1280
 QUALITY = 80
+# Pillow kijkt naar de inhoud, dus een andere naam helpt niet.
+PHOTO_TYPES = ("JPEG", "PNG", "WEBP")
 # De app stuurt zelf 960 bij 1280. Elke pixel kost geheugen bij het openen.
 MAX_PIXELS = 16_000_000
 
@@ -42,14 +44,14 @@ class PhotoStore:
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("error", Image.DecompressionBombWarning)
-                with Image.open(upload, formats=("JPEG", "PNG", "WEBP")) as image:
+                with Image.open(upload, formats=PHOTO_TYPES) as image:
                     if image.width * image.height > MAX_PIXELS:
                         raise ValueError("te veel pixels")
                     clean = ImageOps.exif_transpose(image).convert("RGB")
         except Exception:
             # Pillow struikelt op veel manieren over een beschadigd bestand.
             raise HTTPException(
-                400, "Deze foto kan niet gelezen worden. Kies een andere."
+                400, "Deze foto kan niet gelezen worden. Neem een nieuwe."
             ) from None
         clean.thumbnail((LONGEST_SIDE, LONGEST_SIDE))
         small = io.BytesIO()

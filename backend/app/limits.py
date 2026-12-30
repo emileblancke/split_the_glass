@@ -19,7 +19,7 @@ class MaxUpload:
             return
         kind = Headers(scope=scope).get("content-type", "")
         if kind.startswith("multipart/form-data"):
-            limit, message = self.photo_limit, "Deze foto is te groot. Kies een kleinere."
+            limit, message = self.photo_limit, "Deze foto is te groot."
         else:
             # Grote JSON kost tientallen keren zoveel geheugen als ze lang is.
             limit, message = TEXT_LIMIT, "Dit bericht is te groot."

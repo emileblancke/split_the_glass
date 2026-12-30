@@ -24,7 +24,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.failed_logins = Throttle(limit=10, seconds=15 * 60)
     app.state.login_attempts = Throttle(limit=100, seconds=15 * 60)
     app.state.new_accounts = Throttle(limit=30, seconds=60 * 60)
-    app.state.uploads = Throttle(limit=60, seconds=60 * 60)
+    app.state.uploads = Throttle(settings.max_photos_per_day, seconds=24 * 60 * 60)
     explain_in_dutch(app)
     app.add_middleware(MaxUpload, megabytes=settings.max_photo_mb)
     app.add_middleware(SafeHeaders)
