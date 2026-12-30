@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { assessFrame, detectGlass, GUIDE } from "./detect"
-import { AMBER, LAGER, renderGlass, STOUT } from "./synthetic"
+import { AMBER, LAGER, renderGlass, STOUT, tilted } from "./synthetic"
 
 describe("detectGlass", () => {
   for (const shape of ["pint", "chalice", "tulip"] as const) {
@@ -56,6 +56,44 @@ describe("assessFrame", () => {
   })
   it("vraagt om de rand en de bodem op de strepen te zetten", () => {
     expect(assessFrame(renderGlass({ top: 0.26, bottom: 0.96 })).hint).toBe("shift")
+  })
+  const SHAPES = ["pint", "chalice", "tulip"] as const
+  const BEERS = [LAGER, STOUT, AMBER]
+  for (const shape of SHAPES) {
+    it(`ziet dat de gsm of het glas scheef staat bij een ${shape}`, () => {
+      for (const beer of BEERS) {
+        for (const degrees of [-14, -10, -8, 8, 10, 14]) {
+          const phone = tilted(renderGlass({ shape, beer, noise: 8 }), degrees)
+          expect(assessFrame(phone).hint, `gsm ${degrees} graden`).toBe("tilt")
+          const glass = renderGlass({ shape, beer, noise: 8, lean: degrees })
+          expect(assessFrame(glass).hint, `glas ${degrees} graden`).toBe("tilt")
+        }
+      }
+    })
+    it(`blijft groen als een ${shape} bijna recht staat`, () => {
+      for (const beer of BEERS) {
+        for (const degrees of [-2, 0, 2]) {
+          const scene = tilted(renderGlass({ shape, beer, noise: 8 }), degrees)
+          expect(assessFrame(scene).hint, `${degrees} graden`).toBe("ok")
+        }
+      }
+    })
+  }
+  it("laat een scheef glas ook op een druk café zelden door", () => {
+    const hints = SHAPES.flatMap((shape) =>
+      [1, 2, 3, 4, 5, 6, 7, 8].flatMap((seed) =>
+        [-10, 10].map((lean) => {
+          const busy = { shape, clutter: true, noise: 8, seed }
+          return {
+            leaning: assessFrame(renderGlass({ ...busy, lean })).hint,
+            upright: assessFrame(renderGlass(busy)).hint,
+          }
+        }),
+      ),
+    )
+    const share = (wrong: number) => wrong / hints.length
+    expect(share(hints.filter((h) => h.leaning === "ok").length)).toBeLessThan(0.15)
+    expect(share(hints.filter((h) => h.upright === "tilt").length)).toBeLessThan(0.05)
   })
   it("heeft strepen die in het beeld passen", () => {
     expect(GUIDE.top).toBeGreaterThan(0.1)

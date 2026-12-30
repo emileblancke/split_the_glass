@@ -24,6 +24,8 @@ export interface SyntheticGlass {
   clutter?: boolean
   noise?: number
   brightness?: number
+  /** Zoveel graden staat het glas zelf scheef. Het bier blijft waterpas. */
+  lean?: number
   seed?: number
 }
 
@@ -77,6 +79,7 @@ export function renderGlass(options: SyntheticGlass = {}): Frame {
     clutter = false,
     noise = 0,
     brightness = 1,
+    lean = 0,
     seed = 7,
   } = options
   const random = randomizer(seed)
@@ -94,6 +97,7 @@ export function renderGlass(options: SyntheticGlass = {}): Frame {
   for (let y = 0; y < height; y++) {
     const t = (bottom * height - y) / ((bottom - top) * height)
     const inGlass = t >= 0 && t <= 1
+    const shift = Math.tan((lean * Math.PI) / 180) * (y - ((top + bottom) / 2) * height)
     const half = inGlass ? outline(shape, t) * halfWidth * width : 0
     for (let x = 0; x < width; x++) {
       let color: Rgb = background
@@ -101,7 +105,7 @@ export function renderGlass(options: SyntheticGlass = {}): Frame {
         if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) color = b.color
       }
       if (t < 0) color = mix(background, [96, 62, 38], 0.8)
-      const distance = Math.abs(x + 0.5 - cx * width)
+      const distance = Math.abs(x + 0.5 - cx * width - shift)
       if (inGlass && distance <= half) {
         const wall = distance > half - Math.max(1.2, width * 0.012)
         const bowl = shape === "pint" ? t > 0.05 : t > (shape === "chalice" ? 0.24 : 0.15)
@@ -120,4 +124,24 @@ export function renderGlass(options: SyntheticGlass = {}): Frame {
     }
   }
   return { width, height, data }
+}
+
+/** Hetzelfde beeld, maar met een gsm die zoveel graden scheef gehouden wordt. */
+export function tilted({ width, height, data }: Frame, degrees: number): Frame {
+  const angle = (degrees * Math.PI) / 180
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
+  const within = (value: number, size: number) =>
+    Math.min(size - 1, Math.max(0, Math.round(value)))
+  const out = new Uint8ClampedArray(data.length)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const dx = x - width / 2
+      const dy = y - height / 2
+      const from =
+        within(height / 2 - dx * sin + dy * cos, height) * width +
+        within(width / 2 + dx * cos + dy * sin, width)
+      out.set(data.subarray(from * 4, from * 4 + 4), (y * width + x) * 4)
+    }
+  }
+  return { width, height, data: out }
 }

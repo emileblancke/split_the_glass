@@ -10,7 +10,7 @@ export interface GlassBox {
   bowlBottom: number
 }
 
-export type Hint = "ok" | "dark" | "none" | "far" | "close" | "center" | "shift"
+export type Hint = "ok" | "dark" | "none" | "tilt" | "far" | "close" | "center" | "shift"
 
 export interface Assessment {
   hint: Hint
@@ -32,6 +32,12 @@ const MIN_GLASS_HEIGHT = 0.25
 const MAX_GAP = 0.03
 /** Smaller dan dit deel van de grootste breedte is het de voet of de steel. */
 const BOWL_SHARE = 0.45
+/** Een glas is het best symmetrisch als je het onder de juiste hoek bekijkt. */
+const LEANS = [-14, -10, -7, 7, 10, 14]
+/** Zoveel duidelijker moet een scheve hoek zijn voor we er iets van zeggen. */
+const LEAN_MARGIN = 1.12
+/** Vanaf deze sterkte per rij is een omtrek duidelijk genoeg om over te oordelen. */
+const MIN_OUTLINE = 20
 
 /** Gemiddelde over 3x3 pixels, zodat korrel van een donkere foto niet meetelt. */
 function blur({ width, height, data }: Frame): Float32Array {
@@ -115,6 +121,79 @@ function symmetryAround(
   return { strength, halfWidth, total }
 }
 
+/** De as in het midden van het beeld waarrond links en rechts het best gelijk zijn. */
+function bestAxis(
+  edges: Float32Array,
+  width: number,
+  height: number,
+): { axis: Axis; cx: number } | null {
+  let best: { axis: Axis; cx: number } | null = null
+  for (let x = Math.round(SEARCH.from * width); x <= SEARCH.to * width; x++) {
+    const axis = symmetryAround(x, edges, width, height)
+    if (!best || axis.total > best.axis.total) best = { axis, cx: x }
+  }
+  return best
+}
+
+/** Schuift elke rij op, zodat een glas dat zoveel graden helt weer rechtop staat. */
+function straighten(
+  edges: Float32Array,
+  width: number,
+  height: number,
+  degrees: number,
+): Float32Array {
+  const slope = Math.tan((degrees * Math.PI) / 180)
+  const out = new Float32Array(edges.length)
+  for (let y = 0; y < height; y++) {
+    const shift = Math.round((y - height / 2) * slope)
+    const row = y * width
+    for (let x = Math.max(0, -shift); x < Math.min(width, width - shift); x++) {
+      out[row + x] = edges[row + x + shift] ?? 0
+    }
+  }
+  return out
+}
+
+/**
+ * Hoe duidelijk de omtrek rond deze as van een glas is. Die loopt vloeiend, terwijl
+ * flessen en lampen op de achtergrond van rij tot rij verspringen.
+ */
+function outlineAround(axis: Axis): number {
+  let best = 0
+  let current = 0
+  for (let y = 1; y < axis.strength.length; y++) {
+    const strength = axis.strength[y] ?? 0
+    const step = Math.abs((axis.halfWidth[y] ?? 0) - (axis.halfWidth[y - 1] ?? 0))
+    if (strength >= STRONG_EDGE && step <= 1) current += Math.min(strength, EDGE_CAP)
+    else current = Math.max(0, current - EDGE_CAP)
+    best = Math.max(best, current)
+  }
+  return best
+}
+
+function clearestOutline(edges: Float32Array, width: number, height: number): number {
+  let best = 0
+  for (let x = Math.round(SEARCH.from * width); x <= SEARCH.to * width; x += 2) {
+    best = Math.max(best, outlineAround(symmetryAround(x, edges, width, height)))
+  }
+  return best
+}
+
+/** Of er een glas in beeld staat dat duidelijk helt, meestal door een scheve gsm. */
+function isLeaning(frame: Frame): boolean {
+  const { width, height } = frame
+  const edges = verticalEdges(frame)
+  const upright = clearestOutline(edges, width, height)
+  return LEANS.some((degrees) => {
+    const outline = clearestOutline(
+      straighten(edges, width, height, degrees),
+      width,
+      height,
+    )
+    return outline > MIN_OUTLINE * height && outline > upright * LEAN_MARGIN
+  })
+}
+
 /** De langste aaneengesloten reeks rijen met een rand, kleine gaten inbegrepen. */
 function longestRun(strength: Float32Array, maxGap: number): [number, number] | null {
   let best: [number, number] | null = null
@@ -185,16 +264,9 @@ export function detectGlass(frame: Frame): GlassBox | null {
   const { width, height } = frame
   const edges = verticalEdges(frame)
 
-  let axis: Axis | null = null
-  let cx = 0
-  for (let x = Math.round(SEARCH.from * width); x <= SEARCH.to * width; x++) {
-    const candidate = symmetryAround(x, edges, width, height)
-    if (!axis || candidate.total > axis.total) {
-      axis = candidate
-      cx = x
-    }
-  }
-  if (!axis) return null
+  const best = bestAxis(edges, width, height)
+  if (!best) return null
+  const { axis, cx } = best
 
   const run = longestRun(axis.strength, Math.round(MAX_GAP * height))
   if (!run || run[1] - run[0] < MIN_GLASS_HEIGHT * height) return null
@@ -251,6 +323,7 @@ function hintFor(box: GlassBox): Hint {
 /** Beoordeelt of een camerabeeld goed genoeg is om er een foto van te nemen. */
 export function assessFrame(frame: Frame): Assessment {
   if (averageLuma(frame) < DARKEST_LUMA) return { hint: "dark", box: null }
+  if (isLeaning(frame)) return { hint: "tilt", box: null }
   const box = detectGlass(frame)
   return box ? { hint: hintFor(box), box } : { hint: "none", box: null }
 }
