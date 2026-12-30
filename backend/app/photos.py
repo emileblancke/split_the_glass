@@ -1,0 +1,69 @@
+import io
+import warnings
+from pathlib import Path
+from threading import Lock
+from typing import BinaryIO
+from uuid import uuid4
+
+from fastapi import HTTPException
+from PIL import Image, ImageOps
+
+# Een foto van een gsm wordt zo gemiddeld ongeveer 60 kB.
+LONGEST_SIDE = 1280
+QUALITY = 80
+MAX_PIXELS = 50_000_000
+
+
+class PhotoStore:
+    """Bewaart foto's als kleine bestanden, samen nooit groter dan de limiet."""
+
+    def __init__(self, folder: Path, gigabytes: float) -> None:
+        self.folder = folder
+        self.limit = int(gigabytes * 1e9)
+        folder.mkdir(parents=True, exist_ok=True)
+        self.used = sum(file.stat().st_size for file in folder.iterdir())
+        self._lock = Lock()
+
+    def path(self, photo_id: str) -> Path:
+        return self.folder / f"{photo_id}.webp"
+
+    def save(self, upload: BinaryIO) -> str:
+        """Tekent de foto opnieuw. Zo verdwijnen locatie, extra's en rare bestanden."""
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                with Image.open(upload, formats=("JPEG", "PNG", "WEBP")) as image:
+                    if image.width * image.height > MAX_PIXELS:
+                        raise ValueError("te veel pixels")
+                    clean = ImageOps.exif_transpose(image).convert("RGB")
+        except (
+            OSError,
+            ValueError,
+            SyntaxError,
+            Image.DecompressionBombError,
+            Image.DecompressionBombWarning,
+        ):
+            raise HTTPException(
+                400, "Deze foto kan niet gelezen worden. Kies een andere."
+            ) from None
+        clean.thumbnail((LONGEST_SIDE, LONGEST_SIDE))
+        small = io.BytesIO()
+        clean.save(small, "WEBP", quality=QUALITY, exif=b"")
+        photo_id = uuid4().hex
+        self._write(self.path(photo_id), small.getvalue())
+        return photo_id
+
+    def _write(self, path: Path, content: bytes) -> None:
+        with self._lock:
+            if self.used + len(content) > self.limit:
+                raise HTTPException(
+                    507, "De opslag is vol. Er kunnen geen foto's meer bij."
+                )
+            path.write_bytes(content)
+            self.used += len(content)
+
+    def remove(self, photo_id: str) -> None:
+        path = self.path(photo_id)
+        with self._lock:
+            self.used -= path.stat().st_size
+            path.unlink()
