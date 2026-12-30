@@ -92,17 +92,18 @@ Vlak. Kaarten hebben een rand van 1px en een nauwelijks zichtbare schaduw (`0 1p
 
 ## Shapes
 
-Kaarten en foto's 16px, knoppen en velden 12px, kleine foto's 8px. Initialen staan in een cirkel. De zoeker van de camera heeft 24px.
+Kaarten en foto's 16px, knoppen en velden 12px, kleine foto's 8px. Profielfoto's en initialen staan in een cirkel. De zoeker van de camera heeft 24px.
 
 ## Components
 
 - **Knoppen:** amber voor de hoofdactie, grijs voor de tweede, zonder vlak voor bijzaken. Rood alleen om iets definitiefs te bevestigen.
 - **Kaart** (`components/Card.tsx`): kop met titel, eventueel een foto van het glas, daaronder rijen met een dunne lijn ertussen.
-- **Rij** (`.row`): initialen of foto links, naam met een grijze regel eronder, score rechts. Een pijltje als je kunt doortikken.
+- **Rij** (`.row`): profielfoto, initialen of glas links, naam met een grijze regel eronder, score rechts. Een pijltje als je kunt doortikken.
 - **Bevestiging in een rij** (`.confirm`): de vraag met de naam bovenaan, de knoppen eronder.
 - **Segmentknop** (`.segments`): wisselt tussen de vier onderdelen van een groep.
 - **Foto met lijnen** (`components/PhotoLines.tsx`): amber is de split-lijn, wit is het bier, gestreept zijn rand en bodem. Amber en wit hebben een dun donker randje (`--line-edge`), anders vallen ze weg op bier en schuim. Alleen de greep sleept, zodat je over de foto kunt scrollen.
 - **Camera** (`camera/Camera.tsx`): de rand is rood of groen, met altijd een korte aanwijzing erbij. Houd je de gsm scheef, dan kan je geen foto nemen. Vraagt de telefoon toestemming voor de sensor, dan komt eerst de knop "Waterpas aanzetten". Pas daarna kan je een foto nemen. Wie weigert, speelt verder op het beeld alleen.
+- **Profielfoto** (`screens/ProfilePhoto.tsx`): een ronde zoeker, gespiegeld zoals een spiegel. Daarna zie je de foto zoals anderen ze zien, en kies je "Bewaren" of "Opnieuw".
 - **Nieuwe score:** eerst zakt het bierniveau, dan verschijnt de lijn, dan de score. Dit is de enige animatie met een verhaal. Ze vervalt als het toestel om minder beweging vraagt.
 
 ## Do's and Don'ts

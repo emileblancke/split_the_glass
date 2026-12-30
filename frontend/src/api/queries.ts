@@ -14,6 +14,8 @@ export const keys = {
   me: ["me"] as const,
   friends: ["friends"] as const,
   groups: ["groups"] as const,
+  /** Alles van alle groepen: de groep zelf, haar splits en haar klassement. */
+  allGroups: ["group"] as const,
   group: (id: string) => ["group", id] as const,
   splits: (id: string) => ["group", id, "splits"] as const,
   leaderboard: (id: string) => ["group", id, "leaderboard"] as const,
@@ -83,6 +85,20 @@ export function useLogout() {
     onSuccess: () => {
       client.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== "me" })
       client.setQueryData(keys.me, null)
+    },
+  })
+}
+
+/** Zonder foto verdwijnt de foto die er stond. */
+export function useSetPhoto() {
+  const api = useApi()
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (photo: Blob | null) => (photo ? api.setPhoto(photo) : api.removePhoto()),
+    onSuccess: (me) => {
+      client.setQueryData(keys.me, me)
+      client.invalidateQueries({ queryKey: keys.groups })
+      client.invalidateQueries({ queryKey: keys.allGroups })
     },
   })
 }

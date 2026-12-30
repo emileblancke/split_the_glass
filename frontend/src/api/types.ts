@@ -7,6 +7,7 @@ export interface User {
   name: string
   /** Het ID waarmee vrienden je toevoegen, bijvoorbeeld K7QM-3XRT. */
   code: string
+  photo_url: string | null
 }
 
 export interface Me extends User {
@@ -91,6 +92,8 @@ export interface Api {
   register(account: NewAccount): Promise<Me>
   login(credentials: { email: string; password: string }): Promise<Me>
   logout(): Promise<void>
+  setPhoto(photo: Blob): Promise<Me>
+  removePhoto(): Promise<Me>
 
   friends(): Promise<User[]>
   findByCode(code: string): Promise<User>

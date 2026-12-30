@@ -54,6 +54,8 @@ export const httpApi: Api = {
   register: (account) => send("POST", "/auth/register", account),
   login: (credentials) => send("POST", "/auth/login", credentials),
   logout: () => send("POST", "/auth/logout"),
+  setPhoto: (photo) => upload("/auth/me/photo", { photo }),
+  removePhoto: () => send("DELETE", "/auth/me/photo"),
 
   friends: () => get("/friends"),
   findByCode: (code) => get(`/users/by-code/${id(code)}`),

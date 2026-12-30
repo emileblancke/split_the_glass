@@ -87,8 +87,10 @@ export function GroupScreen() {
   )
 }
 
-const nameIn = (group: Group, userId: string) =>
-  group.members.find((member) => member.id === userId)?.name ?? "Oud-lid"
+const FORMER_MEMBER = { name: "Oud-lid", photo_url: null }
+
+const memberOf = (group: Group, userId: string) =>
+  group.members.find((member) => member.id === userId) ?? FORMER_MEMBER
 
 interface PlayerProps {
   group: Group
@@ -98,13 +100,13 @@ interface PlayerProps {
 
 function Player({ group, userId, detail }: PlayerProps) {
   const me = useMyId()
-  const name = nameIn(group, userId)
+  const user = memberOf(group, userId)
   return (
     <>
-      <Avatar name={name} />
+      <Avatar user={user} />
       <span className="row__text">
         <span className="row__name">
-          {name}
+          {user.name}
           {userId === me && <span className="badge">jij</span>}
         </span>
         {detail && <span className="row__detail">{detail}</span>}
@@ -233,7 +235,7 @@ function Glasses({ group }: { group: Group }) {
           <div className="glasses__text">
             <h2>{glass.brand}</h2>
             <p>Lijn op {formatScore(glass.line * 100)}%</p>
-            <p>door {nameIn(group, glass.added_by)}</p>
+            <p>door {memberOf(group, glass.added_by).name}</p>
           </div>
         </li>
       ))}
@@ -269,7 +271,7 @@ function Splits({ group }: { group: Group }) {
           <SplitLink split={split} groupId={group.id} tab="splits">
             <img className="row__photo" src={split.photo_url} alt="" loading="lazy" />
             <span className="row__text">
-              <span className="row__name">{nameIn(group, split.user_id)}</span>
+              <span className="row__name">{memberOf(group, split.user_id).name}</span>
               <span className="row__detail">
                 {split.brand}, {formatAgo(split.created_at)}
               </span>
@@ -344,7 +346,7 @@ function AddMembers({ group }: { group: Group }) {
       <ul className="card list">
         {others.map((friend) => (
           <li key={friend.id} className="row">
-            <Avatar name={friend.name} />
+            <Avatar user={friend} />
             <span className="row__text row__name">{friend.name}</span>
             <button
               type="button"

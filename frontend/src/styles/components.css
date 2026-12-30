@@ -353,6 +353,7 @@ a.row:focus-visible {
   color: #44444c;
   font-size: 0.8125rem;
   font-weight: 600;
+  object-fit: cover;
 }
 
 .avatar--large {

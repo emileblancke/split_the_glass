@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router"
-import { ChevronRight, Download, LogOut, Trophy } from "lucide-react"
+import { Camera, ChevronRight, Download, LogOut, Trophy } from "lucide-react"
 import { isDemo } from "@/api/env"
-import { useLogout, useMe } from "@/api/queries"
+import { useLogout, useMe, useSetPhoto } from "@/api/queries"
 import { Avatar } from "@/components/Avatar"
 import { FormError, Loading } from "@/components/States"
 import { TopBar } from "@/components/TopBar"
@@ -9,17 +9,35 @@ import { useInstall } from "@/lib/useInstall"
 
 export function Profile() {
   const me = useMe()
+  const setPhoto = useSetPhoto()
   const logout = useLogout()
   if (!me.data) return <Loading />
   return (
     <main className="screen">
       <TopBar title="Profiel" />
       <div className="card card--pad person">
-        <Avatar name={me.data.name} large />
+        <Avatar user={me.data} large />
         <div>
           <h2>{me.data.name}</h2>
           <p>{me.data.email}</p>
         </div>
+      </div>
+      <FormError error={setPhoto.error} />
+      <div className="buttons">
+        <Link to="/profiel/foto" className="btn btn--secondary">
+          <Camera aria-hidden />
+          {me.data.photo_url ? "Andere foto" : "Profielfoto instellen"}
+        </Link>
+        {me.data.photo_url && (
+          <button
+            type="button"
+            className="btn btn--secondary"
+            disabled={setPhoto.isPending}
+            onClick={() => setPhoto.mutate(null)}
+          >
+            Foto weghalen
+          </button>
+        )}
       </div>
       <Link to="/profiel/beste-splits" className="btn btn--secondary btn--forward">
         <Trophy aria-hidden />

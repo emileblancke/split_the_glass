@@ -21,6 +21,8 @@ First version.
   pick a file.
 - **Leaderboards**: per beer brand and in total, plus your own best splits over all your
   groups, in your profile.
+- **Profile photos**: take a selfie with the camera in the app. Friends, group members and
+  anyone with your ID see it instead of your initials.
 - **On the phone**: installable from the browser.
 
 ### Architecture

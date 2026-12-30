@@ -2,6 +2,7 @@ import { Share2, UserPlus } from "lucide-react"
 import { type FormEvent, useState } from "react"
 import { formatCode } from "@/api/code"
 import { useAddFriend, useFriends, useMe, useRemoveFriend } from "@/api/queries"
+import type { User } from "@/api/types"
 import { Avatar } from "@/components/Avatar"
 import { Empty, Failed, FormError, Loading } from "@/components/States"
 import { TopBar } from "@/components/TopBar"
@@ -29,7 +30,7 @@ export function Friends() {
         ) : (
           <ul className="card list">
             {friends.data.map((friend) => (
-              <FriendRow key={friend.id} id={friend.id} name={friend.name} />
+              <FriendRow key={friend.id} friend={friend} />
             ))}
           </ul>
         )}
@@ -104,13 +105,14 @@ function AddFriend() {
   )
 }
 
-function FriendRow({ id, name }: { id: string; name: string }) {
+function FriendRow({ friend }: { friend: User }) {
+  const { id, name } = friend
   const [asking, setAsking] = useState(false)
   const remove = useRemoveFriend()
   if (!asking) {
     return (
       <li className="row">
-        <Avatar name={name} />
+        <Avatar user={friend} />
         <span className="row__text row__name">{name}</span>
         <button
           type="button"
@@ -126,7 +128,7 @@ function FriendRow({ id, name }: { id: string; name: string }) {
   return (
     <li className="confirm">
       <div className="confirm__who">
-        <Avatar name={name} />
+        <Avatar user={friend} />
         <span className="row__text row__name">{name} verwijderen?</span>
       </div>
       <FormError error={remove.error} />

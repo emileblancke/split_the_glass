@@ -2,8 +2,11 @@ import { type RefObject, useEffect, useState } from "react"
 
 export type CameraState = "starting" | "live" | "blocked"
 
-/** Toont de camera achteraan in het video-element en stopt ze bij het verlaten. */
-export function useCamera(video: RefObject<HTMLVideoElement | null>): CameraState {
+/** Toont de camera in het video-element en stopt ze bij het verlaten. */
+export function useCamera(
+  video: RefObject<HTMLVideoElement | null>,
+  facing: "environment" | "user",
+): CameraState {
   const [state, setState] = useState<CameraState>("starting")
   const [attempt, setAttempt] = useState(0)
 
@@ -17,7 +20,7 @@ export function useCamera(video: RefObject<HTMLVideoElement | null>): CameraStat
         stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: {
-            facingMode: { ideal: "environment" },
+            facingMode: { ideal: facing },
             width: { ideal: 1920 },
             height: { ideal: 1080 },
           },
@@ -47,7 +50,7 @@ export function useCamera(video: RefObject<HTMLVideoElement | null>): CameraStat
       document.removeEventListener("visibilitychange", resume)
       for (const track of stream?.getTracks() ?? []) track.stop()
     }
-  }, [video, attempt])
+  }, [video, facing, attempt])
 
   return state
 }

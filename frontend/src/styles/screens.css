@@ -175,10 +175,26 @@
   background: #18181b;
 }
 
-.viewfinder video {
+.viewfinder :is(video, img) {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.viewfinder--round {
+  width: min(100%, 20rem, calc(100dvh - 20rem));
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.viewfinder--round .viewfinder__note {
+  height: 100%;
+  place-content: center;
+}
+
+/* Wie zichzelf ziet, verwacht een spiegel. De foto zelf is niet gespiegeld. */
+.viewfinder--round video {
+  transform: scaleX(-1);
 }
 
 /* De gekleurde rand: rood is slecht gericht, groen is goed gericht. */

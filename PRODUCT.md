@@ -43,6 +43,7 @@ Op café: vaak weinig licht, één hand vrij, rumoerig, vrienden kijken mee. Eé
 - Een categorie is een biermerk, bijvoorbeeld Stella, Jupiler of Guinness.
 - Het klassement toont de beste score per categorie en in totaal.
 - In je profiel staat een persoonlijk klassement: je eigen beste splits uit alle groepen waar je nu in zit.
+- Een speler kan een profielfoto instellen. *(aanname)* Ook die komt uit de camera in de app, langs de voorkant. Vrienden, groepsleden en wie je ID heeft zien ze. Zonder foto staan je initialen er.
 - Mobiel eerst, en installeerbaar op de gsm via een webmanifest.
 - *(aanname)* Score van 0 tot 100, met 100 precies op de lijn.
 - *(aanname)* Zo vaak proberen als je wilt, tot de daglimiet; je beste score telt.

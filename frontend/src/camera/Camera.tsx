@@ -2,6 +2,7 @@ import { Check, Ruler, TriangleAlert } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { assessFrame, GUIDE } from "@/vision/detect"
 import { createSteadyHint } from "@/vision/steady"
+import { CameraNote } from "./CameraNote"
 import { createFrameGrabber, type Photo, photoFromVideo } from "./photo"
 import { type Advice, adviceFor } from "./posture"
 import { useCamera } from "./useCamera"
@@ -26,7 +27,7 @@ const PATIENCE_MS = 6000
 
 export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
   const video = useRef<HTMLVideoElement>(null)
-  const camera = useCamera(video)
+  const camera = useCamera(video, "environment")
   const { posture, ask } = usePosture()
   const [hint, setHint] = useState<Advice>("none")
   const [impatient, setImpatient] = useState(false)
@@ -81,13 +82,7 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
             </span>
           </>
         )}
-        {camera === "starting" && <p className="viewfinder__note">Camera start…</p>}
-        {camera === "blocked" && (
-          <div className="viewfinder__note">
-            <h2>Geen toegang tot de camera</h2>
-            <p>Geef je browser toestemming voor de camera en open dit scherm opnieuw.</p>
-          </div>
-        )}
+        <CameraNote camera={camera} />
         {live && (
           <p className="hint" role="status">
             {good ? <Check aria-hidden /> : <TriangleAlert aria-hidden />}

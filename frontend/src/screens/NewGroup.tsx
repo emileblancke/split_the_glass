@@ -59,7 +59,7 @@ export function NewGroup() {
               {friends.data.map((friend) => (
                 <li key={friend.id}>
                   <label className="row check">
-                    <Avatar name={friend.name} />
+                    <Avatar user={friend} />
                     <span className="row__text row__name">{friend.name}</span>
                     <input type="checkbox" name="friend" value={friend.id} />
                   </label>

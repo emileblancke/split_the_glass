@@ -24,7 +24,10 @@ import {
 const KEY = "split-the-glass-demo"
 const DEMO_EDGES = { top: 0.16, bottom: 0.86 }
 
-interface Account extends Me {
+type Player = Omit<User, "photo_url"> & { photo_url?: string | null }
+
+interface Account extends Player {
+  email: string
   password_check: string
   friend_ids: string[]
 }
@@ -73,7 +76,13 @@ function newCode(): string {
   ).join("")
 }
 
-const publicUser = ({ id, name, code }: User): User => ({ id, name, code })
+// Een account van voor de profielfoto heeft er nog geen in de opslag staan.
+const publicUser = ({ id, name, code, photo_url }: Player): User => ({
+  id,
+  name,
+  code,
+  photo_url: photo_url ?? null,
+})
 
 function demoGroupFor(userId: string): StoredGroup {
   const groupId = newId()
@@ -144,10 +153,10 @@ export function createMockApi({
     if (!account) throw new ApiError(401, "Je bent niet ingelogd.")
     return account
   }
-  const people = (): User[] => [...db.accounts, ...DEMO_PEOPLE]
+  const people = (): Player[] => [...db.accounts, ...DEMO_PEOPLE]
   const person = (id: string): User => {
     const user = people().find((p) => p.id === id)
-    return user ? publicUser(user) : { id, name: "Onbekend", code: "" }
+    return user ? publicUser(user) : { id, name: "Onbekend", code: "", photo_url: null }
   }
   const byCode = (code: string): User => {
     const user = people().find((p) => p.code === normalizeCode(code))
@@ -183,7 +192,16 @@ export function createMockApi({
       throw new ApiError(400, "Je kunt alleen vrienden toevoegen.")
     }
   }
-  const showMe = ({ id, name, code, email }: Account): Me => ({ id, name, code, email })
+  const showMe = (account: Account): Me => ({
+    ...publicUser(account),
+    email: account.email,
+  })
+  const changePhoto = (photo_url: string | null): Me => {
+    const me = current()
+    me.photo_url = photo_url
+    save()
+    return showMe(me)
+  }
 
   return {
     async me() {
@@ -226,6 +244,14 @@ export function createMockApi({
       await wait()
       db.session = null
       save()
+    },
+    async setPhoto(photo) {
+      await wait()
+      return changePhoto(await storePhoto(photo))
+    },
+    async removePhoto() {
+      await wait()
+      return changePhoto(null)
     },
 
     async friends() {

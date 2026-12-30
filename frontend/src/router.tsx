@@ -16,6 +16,7 @@ import { NewGlass } from "./screens/NewGlass"
 import { NewGroup } from "./screens/NewGroup"
 import { NewSplit } from "./screens/NewSplit"
 import { Profile } from "./screens/Profile"
+import { ProfilePhoto } from "./screens/ProfilePhoto"
 import { SplitDetail } from "./screens/SplitDetail"
 import { Start } from "./screens/Start"
 
@@ -96,6 +97,11 @@ const profile = createRoute({
   component: Profile,
 })
 
+const profilePhoto = createRoute({
+  getParentRoute: () => app,
+  path: "/profiel/foto",
+  component: ProfilePhoto,
+})
 const bestSplits = createRoute({
   getParentRoute: () => app,
   path: "/profiel/beste-splits",
@@ -114,6 +120,7 @@ const routeTree = root.addChildren([
     splitDetail,
     friends,
     profile,
+    profilePhoto,
     bestSplits,
   ]),
 ])

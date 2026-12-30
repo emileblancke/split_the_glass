@@ -7,11 +7,18 @@ export function initials(name: string): string {
   return (first + last).toUpperCase()
 }
 
+interface Props {
+  user: Pick<User, "name" | "photo_url">
+  large?: boolean
+}
+
 /** Puur visueel: de naam staat er altijd als tekst bij. */
-export function Avatar({ name, large }: { name: string; large?: boolean }) {
+export function Avatar({ user, large }: Props) {
+  const look = large ? "avatar avatar--large" : "avatar"
+  if (user.photo_url) return <img className={look} src={user.photo_url} alt="" />
   return (
-    <span className={large ? "avatar avatar--large" : "avatar"} aria-hidden="true">
-      {initials(name)}
+    <span className={look} aria-hidden="true">
+      {initials(user.name)}
     </span>
   )
 }
@@ -23,7 +30,7 @@ export function AvatarStack({ users }: { users: User[] }) {
   return (
     <span className="avatars" aria-hidden="true">
       {users.slice(0, MOST).map((user) => (
-        <Avatar key={user.id} name={user.name} />
+        <Avatar key={user.id} user={user} />
       ))}
       {rest > 0 && <span className="avatar">+{rest}</span>}
     </span>
