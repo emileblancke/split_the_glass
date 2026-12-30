@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dev-dist/
+.env
+.env.local
+.venv/
+__pycache__/
+.DS_Store
+.impeccable/review/
+backend/data/
+.pytest_cache/
+.ruff_cache/
