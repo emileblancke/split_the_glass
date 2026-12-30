@@ -1,7 +1,8 @@
 import hashlib
 import secrets
 import time
-from collections import defaultdict, deque
+from collections import deque
+from ipaddress import IPv4Address, ip_address, ip_network
 from threading import Lock
 
 from pwdlib import PasswordHash
@@ -34,6 +35,19 @@ def new_code() -> str:
     return "".join(secrets.choice(_CODE_LETTERS) for _ in range(8))
 
 
+def visitor_key(address: str) -> str:
+    """Eén aansluiting is één bezoeker, ook met een nieuw IPv6-adres per verzoek."""
+    try:
+        ip = ip_address(address)
+    except ValueError:
+        return address
+    if isinstance(ip, IPv4Address):
+        return str(ip)
+    if ip.ipv4_mapped:
+        return str(ip.ipv4_mapped)
+    return str(ip_network((ip, 64), strict=False))
+
+
 class Throttle:
     """Telt pogingen per sleutel binnen een tijdvenster. Leeft in het geheugen."""
 
@@ -41,25 +55,32 @@ class Throttle:
         self.limit = limit
         self.seconds = seconds
         self._lock = Lock()
-        self._attempts: dict[str, deque[float]] = defaultdict(deque)
+        # Wie het laatst iets probeerde, staat achteraan. Zo volstaat het om vooraan op
+        # te ruimen, ook met honderdduizend bezoekers.
+        self._attempts: dict[str, deque[float]] = {}
 
     def allow(self, key: str) -> bool:
         """Telt deze poging mee, tenzij de limiet al bereikt is."""
+        now = time.monotonic()
         with self._lock:
-            self._forget_old()
-            if len(self._attempts.get(key, ())) >= self.limit:
+            self._forget_before(now - self.seconds)
+            attempts = self._attempts.get(key, deque())
+            while attempts and attempts[0] < now - self.seconds:
+                attempts.popleft()
+            if len(attempts) >= self.limit:
                 return False
-            self._attempts[key].append(time.monotonic())
+            attempts.append(now)
+            self._attempts.pop(key, None)
+            self._attempts[key] = attempts
             return True
 
     def clear(self, key: str) -> None:
         with self._lock:
             self._attempts.pop(key, None)
 
-    def _forget_old(self) -> None:
-        oldest = time.monotonic() - self.seconds
-        for key, attempts in list(self._attempts.items()):
-            while attempts and attempts[0] < oldest:
-                attempts.popleft()
-            if not attempts:
-                del self._attempts[key]
+    def _forget_before(self, oldest: float) -> None:
+        while self._attempts:
+            key, attempts = next(iter(self._attempts.items()))
+            if attempts[-1] >= oldest:
+                return
+            del self._attempts[key]

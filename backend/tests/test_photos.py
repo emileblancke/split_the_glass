@@ -47,7 +47,7 @@ def test_photo_becomes_small_and_loses_its_location(join: Join) -> None:
     exif = Image.Exif()
     exif[0x010F] = "Merk van de gsm"
     emile = join("Emile")
-    content = photo_bytes((3000, 4000), exif=exif)
+    content = photo_bytes((1200, 1600), exif=exif)
     answer = emile.upload(emile.new_group(), content)
     stored = Image.open(io.BytesIO(emile.photo(answer.json()["photo_url"]).content))
     assert stored.format == "WEBP"
@@ -87,6 +87,8 @@ def test_photo_from_before_the_small_version_still_shows(
         b"%PDF-1.7 een document",
         b"PK\x03\x04 een zipbestand",
         photo_bytes(kind="GIF"),
+        photo_bytes(kind="PNG"),
+        photo_bytes(kind="WEBP"),
         photo_bytes(kind="BMP"),
         photo_bytes(kind="TIFF"),
     ],
@@ -104,13 +106,6 @@ def test_far_too_large_upload_is_stopped(join: Join) -> None:
     # De app stuurt zelf een paar honderd kB.
     answer = emile.upload(emile.new_group(), b"x" * (3 * 1024 * 1024))
     assert answer.status_code == 413
-
-
-@pytest.mark.parametrize("kind", ["JPEG", "PNG", "WEBP"])
-def test_photos_are_accepted(join: Join, kind: str) -> None:
-    emile = join("Emile")
-    answer = emile.upload(emile.new_group(), photo_bytes(kind=kind))
-    assert answer.status_code == 201
 
 
 @pytest.mark.parametrize(

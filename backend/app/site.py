@@ -3,9 +3,9 @@
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from starlette.datastructures import MutableHeaders
+from starlette.datastructures import URL, Headers, MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.responses import Response
+from starlette.responses import RedirectResponse, Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -30,7 +30,29 @@ class Site(StaticFiles):
         return response
 
 
+# De app laadt alles van haar eigen adres. Mocht er ooit een vreemd script op een
+# scherm belanden, dan weigert de browser het. Een foto die net genomen is, is een blob.
+POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "img-src 'self' blob:",
+        # Vite zet een heel klein lettertype in de stijlen zelf.
+        "font-src 'self' data:",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ]
+)
+# De camera en de bewegingssensoren zijn nodig voor het spel, de rest niet.
+PERMISSIONS = (
+    "camera=(self), accelerometer=(self), gyroscope=(self), microphone=(), geolocation=()"
+)
+
+
 class SafeHeaders:
+    """Stuurt naar https en zet op elk antwoord wat de browser mag en bewaart."""
+
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
@@ -38,13 +60,22 @@ class SafeHeaders:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        # De tunnel geeft door hoe de bezoeker binnenkwam. Zonder tunnel, zoals op je
+        # eigen computer, staat dit er niet.
+        if Headers(scope=scope).get("x-forwarded-proto") == "http":
+            secure = URL(scope=scope).replace(scheme="https")
+            await RedirectResponse(secure, 308)(scope, receive, send)
+            return
 
         async def with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
                 headers["x-content-type-options"] = "nosniff"
                 headers["referrer-policy"] = "same-origin"
-                headers["content-security-policy"] = "frame-ancestors 'none'"
+                headers["content-security-policy"] = POLICY
+                headers["permissions-policy"] = PERMISSIONS
+                if scope["scheme"] == "https":
+                    headers["strict-transport-security"] = "max-age=31536000"
                 if scope["path"].startswith("/api/"):
                     headers.setdefault("cache-control", "no-store")
             await send(message)

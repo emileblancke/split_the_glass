@@ -48,9 +48,33 @@ def test_missing_things_are_not_answered_with_the_app(
 
 def test_site_cannot_be_framed_and_api_is_never_cached(site: TestClient) -> None:
     home = site.get("/")
-    assert home.headers["content-security-policy"] == "frame-ancestors 'none'"
+    policy = home.headers["content-security-policy"]
+    assert "default-src 'self'" in policy
+    assert "frame-ancestors 'none'" in policy
+    assert "camera=(self)" in home.headers["permissions-policy"]
     assert home.headers["x-content-type-options"] == "nosniff"
     assert site.get("/api/v1/auth/me").headers["cache-control"] == "no-store"
+
+
+def test_only_https_behind_the_tunnel(site: TestClient) -> None:
+    assert "max-age" in site.get("/").headers["strict-transport-security"]
+    answer = site.get(
+        "http://split.example.com/vriend/K7QM3XRT?a=1",
+        headers={"x-forwarded-proto": "http"},
+        follow_redirects=False,
+    )
+    assert answer.status_code == 308
+    assert answer.headers["location"] == "https://split.example.com/vriend/K7QM3XRT?a=1"
+    # Op je eigen computer staat er niets voor de app, dan mag gewone http.
+    local = site.get("http://localhost/", follow_redirects=False)
+    assert local.status_code == 200
+    assert "strict-transport-security" not in local.headers
+
+
+@pytest.mark.parametrize("path", ["/api/docs", "/api/openapi.json"])
+def test_api_docs_are_not_online(site: TestClient, path: str) -> None:
+    """Die pagina laadt een script van een andere site, op het adres van de app."""
+    assert site.get(path).status_code == 404
 
 
 def test_health(site: TestClient) -> None:

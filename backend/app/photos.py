@@ -1,5 +1,4 @@
 import io
-import warnings
 from pathlib import Path
 from threading import Lock
 from typing import BinaryIO
@@ -15,10 +14,26 @@ SIDES = {FULL: 1280, SMALL: 256}
 # In de app is een profielfoto hoogstens 56 punten groot, op een scherpe gsm 168 pixels.
 PROFILE_SIDES = {FULL: 320}
 QUALITY = 80
-# Pillow kijkt naar de inhoud, dus een andere naam helpt niet.
-PHOTO_TYPES = ("JPEG", "PNG", "WEBP")
+# Een foto met alleen ruis laat zich niet verkleinen. Dan telt plaats meer dan mooi.
+WORSE_QUALITIES = (50, 20, 1)
+MAX_BYTES = 300_000
 # De app stuurt zelf 960 bij 1280. Elke pixel kost geheugen bij het openen.
-MAX_PIXELS = 16_000_000
+MAX_PIXELS = 4_000_000
+# Een JPEG kan zijn beeld in lagen opsturen. Een gewone foto heeft er 1, soms 10. Met
+# duizenden lagen duurt het openen van een klein bestand minuten.
+MAX_SCANS = 50
+SCAN = b"\xff\xda"
+
+
+def _webp(image: Image.Image) -> bytes:
+    content = b""
+    for quality in (QUALITY, *WORSE_QUALITIES):
+        buffer = io.BytesIO()
+        image.save(buffer, "WEBP", quality=quality, exif=b"")
+        content = buffer.getvalue()
+        if len(content) <= MAX_BYTES:
+            break
+    return content
 
 
 class PhotoStore:
@@ -56,12 +71,15 @@ class PhotoStore:
 
     def _redraw(self, upload: BinaryIO, sides: dict[str, int]) -> dict[str, bytes]:
         try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("error", Image.DecompressionBombWarning)
-                with Image.open(upload, formats=PHOTO_TYPES) as image:
-                    if image.width * image.height > MAX_PIXELS:
-                        raise ValueError("te veel pixels")
-                    clean = ImageOps.exif_transpose(image).convert("RGB")
+            content = upload.read()
+            if content.count(SCAN) > MAX_SCANS:
+                raise ValueError("te veel lagen")
+            # Alleen JPEG, want iets anders stuurt de app niet. Pillow kijkt naar de
+            # inhoud, dus een andere naam helpt niet.
+            with Image.open(io.BytesIO(content), formats=["JPEG"]) as image:
+                if image.width * image.height > MAX_PIXELS:
+                    raise ValueError("te veel pixels")
+                clean = ImageOps.exif_transpose(image).convert("RGB")
         except Exception:
             # Pillow struikelt op veel manieren over een beschadigd bestand.
             raise HTTPException(
@@ -70,9 +88,7 @@ class PhotoStore:
         versions = {}
         for version, side in sides.items():
             clean.thumbnail((side, side))
-            content = io.BytesIO()
-            clean.save(content, "WEBP", quality=QUALITY, exif=b"")
-            versions[version] = content.getvalue()
+            versions[version] = _webp(clean)
         return versions
 
     def remove(self, photo_id: str) -> None:

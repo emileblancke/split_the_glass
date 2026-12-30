@@ -10,15 +10,16 @@ from app.site import SafeHeaders, serve_site
 
 # Grote JSON kost tientallen keren zoveel geheugen als ze lang is.
 TEXT_LIMIT = 64 * 1024
+DAY = 24 * 60 * 60
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     app = FastAPI(
         title="Split the Glass",
-        docs_url="/api/docs",
-        redoc_url=None,
-        openapi_url="/api/openapi.json",
+        # De pagina met uitleg over de API laadt een script van een andere site. Dat
+        # zou hier alles kunnen wat een ingelogde speler kan.
+        openapi_url=None,
         max_body_size=TEXT_LIMIT,
     )
     app.state.settings = settings
@@ -27,7 +28,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.failed_logins = Throttle(limit=10, seconds=15 * 60)
     app.state.login_attempts = Throttle(limit=100, seconds=15 * 60)
     app.state.new_accounts = Throttle(limit=30, seconds=60 * 60)
-    app.state.uploads = Throttle(settings.max_photos_per_day, seconds=24 * 60 * 60)
+    app.state.new_groups = Throttle(limit=20, seconds=DAY)
+    per_day = settings.max_photos_per_day
+    app.state.uploads = Throttle(per_day, seconds=DAY)
+    # Anders maakt iemand gewoon telkens een nieuw account.
+    app.state.uploads_per_visitor = Throttle(per_day * 5, seconds=DAY)
     explain_in_dutch(app)
     app.add_middleware(SafeHeaders)
 

@@ -1,7 +1,7 @@
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy.dialects.sqlite import insert
 from sqlmodel import Session, col, delete, select
 
@@ -115,7 +115,11 @@ def groups(me: MeDep, db: Db) -> list[GroupSummary]:
 
 
 @router.post("", status_code=201)
-def create_group(body: NewGroup, me: MeDep, db: Db) -> GroupPublic:
+def create_group(body: NewGroup, request: Request, me: MeDep, db: Db) -> GroupPublic:
+    if not request.app.state.new_groups.allow(me.id):
+        raise HTTPException(
+            429, "Je hebt vandaag al veel groepen gemaakt. Morgen kan het weer."
+        )
     group = Group(name=body.name, owner_id=me.id)
     db.add(group)
     db.flush()

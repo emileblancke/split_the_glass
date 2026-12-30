@@ -12,6 +12,7 @@ from app.deps import (
     PasswordSlot,
     Photos,
     SettingsDep,
+    Visitor,
     set_cookie,
 )
 from app.models import LoginSession, User, now
@@ -32,12 +33,6 @@ router = APIRouter(prefix="/auth", tags=["account"])
 RENEW_AFTER = timedelta(days=30)
 
 
-def _client(request: Request) -> str:
-    # Achter de tunnel zet Cloudflare hier het echte adres van de bezoeker in.
-    direct = request.client.host if request.client else ""
-    return request.headers.get("cf-connecting-ip", direct)
-
-
 def _log_in(
     request: Request, response: Response, db: Session, settings: Settings, user: User
 ) -> None:
@@ -54,6 +49,12 @@ def _log_in(
     set_cookie(request, response, settings, token)
 
 
+def _forget_here(response: Response) -> None:
+    """Ook de foto's, want die bewaart de browser anders een jaar."""
+    response.delete_cookie(COOKIE)
+    response.headers["clear-site-data"] = '"cache"'
+
+
 @router.post(
     "/register", status_code=201, response_model=MePublic, dependencies=[PasswordSlot]
 )
@@ -62,10 +63,11 @@ def register(
     request: Request,
     response: Response,
     db: Db,
+    visitor: Visitor,
     settings: SettingsDep,
 ) -> User:
     throttle: Throttle = request.app.state.new_accounts
-    if not throttle.allow(_client(request)):
+    if not throttle.allow(visitor):
         raise HTTPException(429, "Er zijn hier net veel accounts gemaakt. Wacht een uur.")
     if db.exec(select(User).where(col(User.email) == account.email)).first():
         raise HTTPException(409, "Er bestaat al een account met dit e-mailadres.")
@@ -93,13 +95,14 @@ def login(
     request: Request,
     response: Response,
     db: Db,
+    visitor: Visitor,
     settings: SettingsDep,
 ) -> User:
     # Eén limiet per account, en een ruimere per bezoeker voor wie accounts afloopt.
     per_visitor: Throttle = request.app.state.login_attempts
     per_account: Throttle = request.app.state.failed_logins
-    key = f"{_client(request)} {credentials.email}"
-    if not (per_visitor.allow(_client(request)) and per_account.allow(key)):
+    key = f"{visitor} {credentials.email}"
+    if not (per_visitor.allow(visitor) and per_account.allow(key)):
         raise HTTPException(
             429, "Te veel pogingen. Probeer het over een kwartier opnieuw."
         )
@@ -120,7 +123,15 @@ def logout(request: Request, response: Response, db: Db) -> None:
             delete(LoginSession).where(col(LoginSession.token_hash) == hash_token(token))
         )
         db.commit()
-    response.delete_cookie(COOKIE)
+    _forget_here(response)
+
+
+@router.delete("/sessions", status_code=204)
+def logout_everywhere(response: Response, me: MeDep, db: Db) -> None:
+    """Voor wie een gsm verliest: een sessie blijft anders een jaar geldig."""
+    db.exec(delete(LoginSession).where(col(LoginSession.user_id) == me.id))
+    db.commit()
+    _forget_here(response)
 
 
 @router.get("/me", response_model=MePublic)
@@ -144,3 +155,12 @@ def me(
 @router.delete("/me/photo", response_model=MePublic)
 def remove_photo(user: MeDep, db: Db, photos: Photos) -> User:
     return change_photo(db, photos, user, None)
+
+
+@router.post("/me/code", response_model=MePublic)
+def change_code(me: MeDep, db: Db) -> User:
+    """Wie je oude ID heeft, kan je daarna niet meer toevoegen."""
+    me.code = new_code()
+    db.add(me)
+    db.commit()
+    return me

@@ -6,7 +6,7 @@ from sqlmodel import Session, col, select
 
 from app.models import Group, LoginSession, Membership, User, now
 from app.photos import PhotoStore
-from app.security import hash_token
+from app.security import hash_token, visitor_key
 from app.settings import Settings
 
 COOKIE = "split_session"
@@ -81,13 +81,30 @@ def get_group(group_id: str, me: MeDep, db: Db) -> Group:
 GroupDep = Annotated[Group, Depends(get_group)]
 
 
-def limit_uploads(request: Request, me: MeDep, settings: SettingsDep) -> None:
-    """Zo kan één speler de opslag niet in één keer vullen."""
+def get_visitor(request: Request) -> str:
+    # Achter de tunnel zet Cloudflare hier het echte adres van de bezoeker in.
+    direct = request.client.host if request.client else ""
+    return visitor_key(request.headers.get("cf-connecting-ip", direct))
+
+
+Visitor = Annotated[str, Depends(get_visitor)]
+
+
+def limit_uploads(
+    request: Request, me: MeDep, visitor: Visitor, settings: SettingsDep
+) -> None:
+    """Zo kan niemand in zijn eentje de opslag vullen."""
     if not request.app.state.uploads.allow(me.id):
         raise HTTPException(
             429,
             f"Je hebt vandaag al {settings.max_photos_per_day} foto's genomen. "
             "Morgen kan je er weer nemen.",
+        )
+    if not request.app.state.uploads_per_visitor.allow(visitor):
+        raise HTTPException(
+            429,
+            "Op dit netwerk zijn vandaag al heel veel foto's genomen. "
+            "Morgen kan het weer, of probeer het via een ander netwerk.",
         )
 
 

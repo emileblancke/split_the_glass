@@ -9,7 +9,8 @@ def open_database(path: Path) -> Engine:
     path.parent.mkdir(parents=True, exist_ok=True)
     # Zonder limiet, want FastAPI werkt met meer threads dan er standaard verbindingen
     # zijn. Op een drukke avond wachten die anders op elkaar tot alles vastloopt.
-    engine = create_engine(f"sqlite:///{path}", max_overflow=-1)
+    # Zonder de waarden in foutmeldingen, want dan staan er adressen in het logboek.
+    engine = create_engine(f"sqlite:///{path}", max_overflow=-1, hide_parameters=True)
 
     @event.listens_for(engine, "connect")
     def prepare(connection: Connection, _record: object) -> None:
