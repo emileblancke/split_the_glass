@@ -16,24 +16,22 @@ describe("measureLevel", () => {
         for (const level of [0.45, 0.6, 0.75]) {
           const found = measure({ shape, beer, level })
           expect(found, `niveau ${level}`).not.toBeNull()
-          expect(Math.abs((found?.level ?? 0) - level), `niveau ${level}`).toBeLessThan(
-            0.02,
-          )
+          expect(Math.abs((found ?? 0) - level), `niveau ${level}`).toBeLessThan(0.02)
         }
       })
     }
   }
   it("neemt de grens tussen bier en schuim, niet de bovenkant van het schuim", () => {
     const found = measure({ beer: STOUT, level: 0.55, foam: 0.15 })
-    expect(Math.abs((found?.level ?? 0) - 0.55)).toBeLessThan(0.02)
+    expect(Math.abs((found ?? 0) - 0.55)).toBeLessThan(0.02)
   })
   it("meet ook zonder schuim", () => {
     const found = measure({ level: 0.55, foam: 0 })
-    expect(Math.abs((found?.level ?? 0) - 0.55)).toBeLessThan(0.02)
+    expect(Math.abs((found ?? 0) - 0.55)).toBeLessThan(0.02)
   })
   it("meet voor een lichte achtergrond", () => {
     const found = measure({ level: 0.55, background: [205, 200, 190] })
-    expect(Math.abs((found?.level ?? 0) - 0.55)).toBeLessThan(0.02)
+    expect(Math.abs((found ?? 0) - 0.55)).toBeLessThan(0.02)
   })
   it("geeft niets terug als het glas leeg is", () => {
     expect(measure({ level: 0, foam: 0 })).toBeNull()

@@ -12,11 +12,6 @@ export interface GlassBox {
 
 export type Hint = "ok" | "dark" | "none" | "tilt" | "far" | "close" | "center" | "shift"
 
-export interface Assessment {
-  hint: Hint
-  box: GlassBox | null
-}
-
 /** De twee strepen op het scherm waar de rand en de bodem van het glas op horen. */
 export const GUIDE = { top: 0.16, bottom: 0.86, cx: 0.5 } as const
 
@@ -41,21 +36,25 @@ const MIN_OUTLINE = 20
 
 /** Gemiddelde over 3x3 pixels, zodat korrel van een donkere foto niet meetelt. */
 function blur({ width, height, data }: Frame): Float32Array {
-  const out = new Float32Array(width * height * 3)
+  // Eerst per rij en dan per kolom: zelfde uitkomst, veel minder werk.
+  const rows = new Float32Array(width * height * 3)
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
+      const at = (y * width + x) * 4
+      const left = x > 0 ? at - 4 : at
+      const right = x < width - 1 ? at + 4 : at
       for (let c = 0; c < 3; c++) {
-        let sum = 0
-        for (let dy = -1; dy <= 1; dy++) {
-          const yy = Math.min(height - 1, Math.max(0, y + dy))
-          for (let dx = -1; dx <= 1; dx++) {
-            const xx = Math.min(width - 1, Math.max(0, x + dx))
-            sum += data[(yy * width + xx) * 4 + c] ?? 0
-          }
-        }
-        out[(y * width + x) * 3 + c] = sum / 9
+        rows[(y * width + x) * 3 + c] =
+          (data[left + c] ?? 0) + (data[at + c] ?? 0) + (data[right + c] ?? 0)
       }
     }
+  }
+  const out = new Float32Array(rows.length)
+  const row = width * 3
+  for (let i = 0; i < rows.length; i++) {
+    const above = i >= row ? i - row : i
+    const below = i < rows.length - row ? i + row : i
+    out[i] = ((rows[above] ?? 0) + (rows[i] ?? 0) + (rows[below] ?? 0)) / 9
   }
   return out
 }
@@ -180,9 +179,7 @@ function clearestOutline(edges: Float32Array, width: number, height: number): nu
 }
 
 /** Of er een glas in beeld staat dat duidelijk helt, meestal door een scheve gsm. */
-function isLeaning(frame: Frame): boolean {
-  const { width, height } = frame
-  const edges = verticalEdges(frame)
+function isLeaning(edges: Float32Array, width: number, height: number): boolean {
   const upright = clearestOutline(edges, width, height)
   return LEANS.some((degrees) => {
     const outline = clearestOutline(
@@ -260,10 +257,11 @@ function traceRim(
 }
 
 /** Zoekt een rechtopstaand, symmetrisch voorwerp in het midden van het beeld. */
-export function detectGlass(frame: Frame): GlassBox | null {
+export function detectGlass(
+  frame: Frame,
+  edges: Float32Array = verticalEdges(frame),
+): GlassBox | null {
   const { width, height } = frame
-  const edges = verticalEdges(frame)
-
   const best = bestAxis(edges, width, height)
   if (!best) return null
   const { axis, cx } = best
@@ -321,9 +319,10 @@ function hintFor(box: GlassBox): Hint {
 }
 
 /** Beoordeelt of een camerabeeld goed genoeg is om er een foto van te nemen. */
-export function assessFrame(frame: Frame): Assessment {
-  if (averageLuma(frame) < DARKEST_LUMA) return { hint: "dark", box: null }
-  if (isLeaning(frame)) return { hint: "tilt", box: null }
-  const box = detectGlass(frame)
-  return box ? { hint: hintFor(box), box } : { hint: "none", box: null }
+export function assessFrame(frame: Frame): Hint {
+  if (averageLuma(frame) < DARKEST_LUMA) return "dark"
+  const edges = verticalEdges(frame)
+  if (isLeaning(edges, frame.width, frame.height)) return "tilt"
+  const box = detectGlass(frame, edges)
+  return box ? hintFor(box) : "none"
 }

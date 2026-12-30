@@ -1,10 +1,12 @@
 import type { Hint } from "@/vision/detect"
 
+type Crooked = "sideways" | "pitched"
+
 /** Hoe de gsm gehouden wordt, volgens de bewegingssensor. */
-export type Posture = "unknown" | "level" | "sideways" | "pitched"
+export type Posture = "unknown" | "level" | Crooked
 
 /** Wat de speler moet doen: uit het camerabeeld, of uit de sensor erbij. */
-export type Advice = Hint | "sideways" | "pitched" | "glass"
+export type Advice = Hint | Crooked | "glass"
 
 interface Gravity {
   x: number
@@ -38,12 +40,16 @@ export function createPosture(): (measured: Gravity) => Posture {
   }
 }
 
+/** De sensor is zeker, dus zo mag je nooit een foto nemen. Het beeld kan zich vergissen. */
+export const isCrooked = (held: Posture | Advice): held is Crooked =>
+  held === "sideways" || held === "pitched"
+
 /**
  * Staat de gsm recht en het glas in beeld niet, dan staat het glas zelf scheef.
  * Zonder sensor weten we niet welk van de twee het is.
  */
 export function adviceFor(seen: Hint, posture: Posture): Advice {
   if (seen === "dark") return seen
-  if (posture === "sideways" || posture === "pitched") return posture
+  if (isCrooked(posture)) return posture
   return seen === "tilt" && posture === "level" ? "glass" : seen
 }

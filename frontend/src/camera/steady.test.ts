@@ -1,8 +1,8 @@
 import { expect, it } from "vitest"
-import { createSteadyHint } from "./steady"
+import { createSteadyAdvice } from "./steady"
 
-const run = (hints: Parameters<ReturnType<typeof createSteadyHint>>[0][]) => {
-  const steady = createSteadyHint()
+const run = (hints: Parameters<ReturnType<typeof createSteadyAdvice>>[0][]) => {
+  const steady = createSteadyAdvice()
   return hints.map(steady)
 }
 

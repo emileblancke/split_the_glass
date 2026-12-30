@@ -1,10 +1,11 @@
 import { Check, Ruler, TriangleAlert } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
+import { FormError } from "@/components/States"
 import { assessFrame, GUIDE } from "@/vision/detect"
-import { createSteadyHint } from "@/vision/steady"
 import { CameraNote } from "./CameraNote"
 import { createFrameGrabber, type Photo, photoFromVideo } from "./photo"
-import { type Advice, adviceFor } from "./posture"
+import { type Advice, adviceFor, isCrooked } from "./posture"
+import { createSteadyAdvice } from "./steady"
 import { useCamera } from "./useCamera"
 import { usePosture } from "./usePosture"
 
@@ -32,22 +33,20 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
   const [hint, setHint] = useState<Advice>("none")
   const [impatient, setImpatient] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
+  const [error, setError] = useState<Error | null>(null)
   const live = camera === "live"
   const good = live && !ask && hint === "ok"
-  // De sensor is zeker, dus een scheve gsm mag nooit. Het beeld kan zich vergissen.
-  const crooked = hint === "sideways" || hint === "pitched"
 
   useEffect(() => {
-    if (!live) return
+    if (!live || ask) return
     const grab = createFrameGrabber()
-    const steady = createSteadyHint<Advice>()
+    const steady = createSteadyAdvice()
     const timer = setInterval(() => {
       if (video.current?.videoWidth)
-        setHint(steady(adviceFor(assessFrame(grab(video.current)).hint, posture.current)))
+        setHint(steady(adviceFor(assessFrame(grab(video.current)), posture.current)))
     }, 1000 / LOOKS_PER_SECOND)
     return () => clearInterval(timer)
-  }, [live, posture])
+  }, [live, ask, posture])
 
   useEffect(() => {
     if (!live) return
@@ -55,18 +54,17 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
     return () => clearTimeout(timer)
   }, [live])
 
-  async function deliver(photo: Promise<Photo>) {
+  async function shoot() {
+    if (!video.current) return
     setBusy(true)
-    setError("")
+    setError(null)
     try {
-      onPhoto(await photo)
+      onPhoto(await photoFromVideo(video.current))
     } catch {
-      setError("De foto is niet gelukt. Probeer het opnieuw.")
+      setError(new Error("De foto is niet gelukt. Probeer het opnieuw."))
       setBusy(false)
     }
   }
-
-  const shoot = () => video.current && deliver(photoFromVideo(video.current))
 
   return (
     <div className="camera">
@@ -91,11 +89,7 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
         )}
       </div>
 
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      <FormError error={error} />
 
       {live && ask && (
         <button type="button" className="btn btn--primary" onClick={ask}>
@@ -114,7 +108,7 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
             onClick={shoot}
           />
         )}
-        {live && impatient && !good && !ask && !crooked && (
+        {live && impatient && !good && !ask && !isCrooked(hint) && (
           <button
             type="button"
             className="btn btn--quiet"

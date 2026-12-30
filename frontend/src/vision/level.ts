@@ -1,20 +1,13 @@
 import type { GlassBox } from "./detect"
 import type { Frame } from "./frame"
 
-export interface LevelReading {
-  /** Bovenkant van het bier als fractie van de glashoogte: 0 = bodem, 1 = rand. */
-  level: number
-  /** Van 0 tot 1: hoe duidelijk het verschil boven en onder de grens is. */
-  confidence: number
-}
-
 type Rgb = [number, number, number]
 
 /** We kijken alleen naar het midden van het glas, weg van de spiegelende wanden. */
 const CENTER_SHARE = 0.45
 const MIN_CONTRAST = 24
-const CLEAR_CONTRAST = 70
-const MIN_CONFIDENCE = 0.4
+/** Zoveel moet de kleur boven en onder de grens verschillen. */
+const MIN_STEP = 28
 
 const median = (values: number[]): number => {
   const sorted = [...values].sort((a, b) => a - b)
@@ -38,7 +31,8 @@ function rowColor(frame: Frame, y: number, from: number, to: number): Rgb {
 const distance = (a: Rgb, b: Rgb): number =>
   Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
-export function measureLevel(frame: Frame, box: GlassBox): LevelReading | null {
+/** De bovenkant van het bier als fractie van de glashoogte: 0 = bodem, 1 = rand. */
+export function measureLevel(frame: Frame, box: GlassBox): number | null {
   const { width, height } = frame
   const top = Math.round(box.top * height)
   const start = Math.round(box.bowlBottom * height)
@@ -74,10 +68,9 @@ export function measureLevel(frame: Frame, box: GlassBox): LevelReading | null {
   const span = Math.max(3, Math.round(glassHeight * 0.04))
   const below = mean(away.slice(Math.max(0, boundary - span), boundary))
   const above = mean(away.slice(boundary, boundary + span))
-  const confidence = Math.min(1, Math.max(0, (above - below) / CLEAR_CONTRAST))
-  if (confidence < MIN_CONFIDENCE) return null
+  if (above - below < MIN_STEP) return null
 
   const y = start - skip - boundary + 1
   const level = (box.bottom * height - y) / glassHeight
-  return { level: Math.min(1, Math.max(0, level)), confidence }
+  return Math.min(1, Math.max(0, level))
 }

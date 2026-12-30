@@ -1,18 +1,15 @@
+import type { GlassEdges } from "@/api/types"
 import { detectGlass, GUIDE } from "./detect"
 import type { Frame } from "./frame"
 import { measureLevel } from "./level"
 
-export interface PhotoReading {
-  /** Of de app het glas zelf vond. Anders moet de speler de strepen juist zetten. */
-  found: boolean
-  top: number
-  bottom: number
+interface PhotoReading extends GlassEdges {
   level: number | null
 }
 
+/** Vindt de app het glas niet, dan zet de speler de strepen zelf juist. */
 export function readPhoto(frame: Frame): PhotoReading {
   const box = detectGlass(frame)
-  if (!box) return { found: false, top: GUIDE.top, bottom: GUIDE.bottom, level: null }
-  const reading = measureLevel(frame, box)
-  return { found: true, top: box.top, bottom: box.bottom, level: reading?.level ?? null }
+  if (!box) return { top: GUIDE.top, bottom: GUIDE.bottom, level: null }
+  return { top: box.top, bottom: box.bottom, level: measureLevel(frame, box) }
 }
