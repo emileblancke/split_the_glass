@@ -53,9 +53,8 @@ def register(
     settings: SettingsDep,
 ) -> User:
     throttle: Throttle = request.app.state.new_accounts
-    if throttle.blocked(_client(request)):
+    if not throttle.allow(_client(request)):
         raise HTTPException(429, "Er zijn hier net veel accounts gemaakt. Wacht een uur.")
-    throttle.count(_client(request))
     if db.exec(select(User).where(col(User.email) == account.email)).first():
         raise HTTPException(409, "Er bestaat al een account met dit e-mailadres.")
     user = User(
@@ -84,17 +83,19 @@ def login(
     db: Db,
     settings: SettingsDep,
 ) -> User:
-    throttle: Throttle = request.app.state.failed_logins
+    # Eén limiet per account, en een ruimere per bezoeker voor wie accounts afloopt.
+    per_visitor: Throttle = request.app.state.login_attempts
+    per_account: Throttle = request.app.state.failed_logins
     key = f"{_client(request)} {credentials.email}"
-    if throttle.blocked(key):
+    if not (per_visitor.allow(_client(request)) and per_account.allow(key)):
         raise HTTPException(
             429, "Te veel pogingen. Probeer het over een kwartier opnieuw."
         )
     user = db.exec(select(User).where(col(User.email) == credentials.email)).first()
     password_hash = user.password_hash if user else None
     if not password_matches(credentials.password, password_hash) or not user:
-        throttle.count(key)
         raise HTTPException(401, "Dit e-mailadres of wachtwoord klopt niet.")
+    per_account.clear(key)
     _log_in(request, response, db, settings, user)
     return user
 

@@ -10,11 +10,13 @@ from pydantic import (
     Field,
     StringConstraints,
     model_validator,
+    validate_email,
 )
 
 Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)
 ]
+Id = Annotated[str, StringConstraints(max_length=36)]
 Fraction = Annotated[float, Field(ge=0, le=1)]
 Email = Annotated[EmailStr, AfterValidator(str.lower)]
 
@@ -29,6 +31,14 @@ class MePublic(UserPublic):
     email: str
 
 
+def _as_registered(typed: str) -> str:
+    """Schrijft het adres zoals bij het registreren, of laat het staan als het fout is."""
+    try:
+        return validate_email(typed)[1].lower()
+    except ValueError:
+        return typed
+
+
 class NewAccount(BaseModel):
     name: Name
     email: Email
@@ -38,7 +48,9 @@ class NewAccount(BaseModel):
 class Credentials(BaseModel):
     # Geen controle op de vorm: elk fout adres krijgt hetzelfde antwoord.
     email: Annotated[
-        str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=320)
+        str,
+        StringConstraints(strip_whitespace=True, to_lower=True, max_length=320),
+        AfterValidator(_as_registered),
     ]
     password: Annotated[str, StringConstraints(max_length=128)]
 
@@ -48,7 +60,7 @@ class FriendCode(BaseModel):
 
 
 class NewMembers(BaseModel):
-    member_ids: Annotated[list[str], Field(max_length=200)]
+    member_ids: Annotated[list[Id], Field(max_length=200)]
 
 
 class NewGroup(NewMembers):
@@ -76,7 +88,7 @@ class GlassForm(PhotoForm):
 
 
 class SplitForm(PhotoForm):
-    glass_id: str
+    glass_id: Id
     level: Fraction
     adjusted: bool
 

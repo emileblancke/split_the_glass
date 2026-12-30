@@ -40,6 +40,10 @@ First version.
 - **Splits keep their own brand, line and score**: a later change to a glass does not change
   old results.
 
+- **Ready for a crowd and for abuse**: any number of people can load photos at once. Only a
+  photo may be a large request, at most two photos are processed at the same time, and there
+  are limits on logins, new accounts and uploads. Migrations also work on a filled database.
+
 ### Design
 
 - White and plain, with amber only for the main action and the line on the glass.

@@ -1,8 +1,7 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
-from sqlalchemy import func
 from sqlmodel import Session, col, select
 
 from app.deps import Db, GroupDep, MeDep, Photos
@@ -38,6 +37,15 @@ def _keep(db: Session, photos: PhotoStore, item: Glass | Split) -> None:
         raise
 
 
+def limit_uploads(request: Request, me: MeDep) -> None:
+    """Zo kan één speler de opslag niet in één keer vullen."""
+    if not request.app.state.uploads.allow(me.id):
+        raise HTTPException(429, "Dat zijn veel foto's na elkaar. Wacht even.")
+
+
+Uploads = [Depends(limit_uploads)]
+
+
 # FastAPI leest een formulier met velden én een bestand alleen als het bestand in
 # hetzelfde model zit.
 class NewGlass(GlassForm):
@@ -48,7 +56,7 @@ class NewSplit(SplitForm):
     photo: UploadFile
 
 
-@router.post("/groups/{group_id}/glasses", status_code=201)
+@router.post("/groups/{group_id}/glasses", status_code=201, dependencies=Uploads)
 def add_glass(
     form: Annotated[NewGlass, Form(media_type="multipart/form-data")],
     group: GroupDep,
@@ -56,14 +64,13 @@ def add_glass(
     db: Db,
     photos: Photos,
 ) -> GlassPublic:
-    known = db.exec(
+    brands = db.exec(
         select(Glass.brand)
-        .where(
-            col(Glass.group_id) == group.id,
-            func.lower(col(Glass.brand)) == form.brand.lower(),
-        )
+        .where(col(Glass.group_id) == group.id)
         .order_by(col(Glass.created_at))
-    ).first()
+    )
+    # Niet in de database vergelijken: SQLite kent geen hoofdletters met accenten.
+    known = next((b for b in brands if b.lower() == form.brand.lower()), None)
     glass = Glass(
         group_id=group.id,
         brand=known or form.brand,
@@ -87,7 +94,7 @@ def splits(group: GroupDep, db: Db) -> list[SplitPublic]:
     return [_show(split) for split in found]
 
 
-@router.post("/groups/{group_id}/splits", status_code=201)
+@router.post("/groups/{group_id}/splits", status_code=201, dependencies=Uploads)
 def add_split(
     form: Annotated[NewSplit, Form(media_type="multipart/form-data")],
     group: GroupDep,
