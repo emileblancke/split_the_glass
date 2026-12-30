@@ -43,13 +43,29 @@ First version.
   members of the group can open them.
 - **Splits keep their own brand, line and score**: a later change to a glass does not change
   old results.
-
-- **Ready for a crowd and for abuse**: any number of people can load photos at once. Only a
-  photo may be a large request, at most two photos are processed at the same time, and there
-  are limits on logins and new accounts. Migrations also work on a filled database.
+- **Load only what a screen needs**: lists use a small version of each photo, splits come in
+  pages of fifty, and the leaderboard reads only the columns that count.
+- **Ready for a crowd**: whoever waits for a photo or a login to be processed keeps no
+  thread busy, so the rest of the app goes on. Migrations also work on a filled database.
 - **Limits on photos are settings**: the size of a photo, the number per player per day and
   the room for all photos together come from environment variables, through Pydantic
-  settings. The server looks at the content and only accepts JPEG, PNG and WebP.
+  settings.
+
+### Security
+
+- **Photos**: the server looks at the content and only accepts JPEG, which is all the app
+  sends. It refuses photos built to take minutes to open, and draws every photo again, so
+  nothing else in the file is kept.
+- **Limits per internet connection**: on logins, new accounts and photos. A new IPv6 address
+  for every request does not get around them.
+- **Control over your account**: log out on all your devices, or replace your ID so that an
+  old friend cannot add you again. Other players never see your ID or your email address.
+- **Only the app's own code**: the browser refuses scripts from other sites, only allows the
+  camera and motion sensors, and always uses HTTPS. The page with API docs is off, because it
+  loaded a script from another site.
+- **Packages**: versions and hashes are fixed, install scripts do not run in the image, and
+  new npm versions wait a week.
+- **No personal data in the logs**.
 
 ### Design
 

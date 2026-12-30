@@ -56,8 +56,16 @@ The app joins the Docker network `web` as `split-the-glass` and publishes no por
 
 2. In the Cloudflare dashboard, add a public hostname to the tunnel with type `HTTP` and URL
    `split-the-glass:8000`.
+3. In the same dashboard, turn on "Always Use HTTPS" under SSL/TLS, Edge Certificates. The
+   app also sends visitors to HTTPS itself, but this does it before they reach your server.
 
-To update: `git pull`, then the same command. `sudo docker compose down -v` erases all
+To update, also with the latest security fixes of Debian, Python and Node:
+
+```bash
+git pull && sudo docker compose build --pull && sudo docker compose up -d
+```
+
+`sudo docker compose down -v` erases all
 accounts, scores and photos.
 
 The camera only works over HTTPS, which the tunnel provides.
@@ -69,14 +77,16 @@ All optional, in a file `.env` next to `docker-compose.yml`. See `.env.example`.
 - `SESSION_DAYS`: how long someone stays logged in. Default 365.
 - `MAX_PHOTO_MB`: the largest photo the server accepts. Default 2. The app itself sends less
   than 1 MB.
-- `MAX_PHOTOS_PER_DAY`: how many photos one player can take in 24 hours. Default 100.
+- `MAX_PHOTOS_PER_DAY`: how many photos one player can take in 24 hours. Default 100. All
+  players on one internet connection together can take five times as many.
 - `PHOTO_STORAGE_GB`: how much room all photos may take together. Default 10. When it is
   full, new photos are refused. Nothing is deleted.
 
 ## Disk space
 
-Every photo is stored as a small WebP of at most 1280 pixels, about 60 to 140 KB each, so
-10 GB holds roughly 70,000 photos or more. The container log is limited to 30 MB.
+Every photo is stored as a small WebP of at most 1280 pixels, about 60 to 140 KB each and
+never more than 300 KB, plus a tiny one for lists. So 10 GB holds roughly 70,000 photos or
+more. The container log is limited to 30 MB.
 
 Each update leaves the previous Docker image behind, about 400 MB. This removes all unused
 images without a name on the server, also those of other projects:

@@ -53,7 +53,8 @@ Op café: vaak weinig licht, één hand vrij, rumoerig, vrienden kijken mee. Eé
 - *(aanname)* Een speler mag 100 foto's nemen per 24 uur. Dat aantal is een instelling.
 - De app kan niet zien of het echt één slok was.
 - Draait in Docker op de eigen Ubuntu-server van de gebruiker, achter een Cloudflare-tunnel.
-- Nog open: wachtwoord vergeten.
+- Een speler kan zijn ID vervangen. Wie het oude heeft, kan hem dan niet meer toevoegen. Hij kan ook uitloggen op al zijn toestellen.
+- Nog open: wachtwoord vergeten, en zelf een foto, split of account wissen.
 
 ## Brand Commitments
 
