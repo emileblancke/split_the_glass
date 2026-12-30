@@ -1,0 +1,35 @@
+# On the server. The Cloudflare Tunnel reaches this app as split-the-glass:8000 on the
+# external `web` network, so no ports are published.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    # Optional. See README.md for the settings.
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      # The database and the photos.
+      - data:/data
+    # Without this, the log grows without a limit.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    networks:
+      web:
+        aliases: [split-the-glass]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  data:
+
+networks:
+  web:
+    external: true

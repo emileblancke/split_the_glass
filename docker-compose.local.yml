@@ -1,0 +1,16 @@
+# On your own computer, at http://localhost:8020:
+#   docker compose -f docker-compose.local.yml up --build
+name: split-the-glass-local
+services:
+  app:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "127.0.0.1:8020:8000"
+    volumes:
+      - data:/data
+
+volumes:
+  data:
