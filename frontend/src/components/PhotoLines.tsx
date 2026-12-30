@@ -1,7 +1,9 @@
 import { ChevronsUpDown } from "lucide-react"
 import { type KeyboardEvent, type PointerEvent, useRef } from "react"
 import type { GlassEdges } from "@/api/types"
+import { useObjectUrl } from "@/camera/useObjectUrl"
 import { formatScore } from "@/lib/format"
+import { yInPhoto } from "@/lib/glass"
 
 export interface PhotoLinesValue extends GlassEdges {
   /** Hoogte in het glas: 0 = bodem, 1 = rand. */
@@ -9,7 +11,7 @@ export interface PhotoLinesValue extends GlassEdges {
 }
 
 interface Props {
-  photoUrl: string
+  photo: Blob
   /** Trek je de split-lijn, of zet je het niveau van het bier juist? */
   kind: "line" | "level"
   value: PhotoLinesValue
@@ -25,10 +27,10 @@ const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value))
 const percent = (fraction: number) => formatScore(Math.round(fraction * 1000) / 10)
 
-export function PhotoLines({ photoUrl, kind, value, onChange }: Props) {
-  const photo = useRef<HTMLDivElement>(null)
+export function PhotoLines({ photo, kind, value, onChange }: Props) {
+  const url = useObjectUrl(photo)
+  const frame = useRef<HTMLDivElement>(null)
   const { top, bottom, mark } = value
-  const markY = bottom - mark * (bottom - top)
 
   // Alleen een echte verschuiving telt, anders heet een tik al "aangepast".
   const change = (key: keyof PhotoLinesValue, to: number) => {
@@ -40,15 +42,15 @@ export function PhotoLines({ photoUrl, kind, value, onChange }: Props) {
     change("mark", clamp((bottom - y) / (bottom - top), 0, 1))
 
   return (
-    <div className="photo" ref={photo}>
-      <img src={photoUrl} alt="Je foto van het glas" />
-      <Handle photo={photo} className="edge" name="Rand" y={top} onMove={setTop} />
-      <Handle photo={photo} className="edge" name="Bodem" y={bottom} onMove={setBottom} />
+    <div className="photo" ref={frame}>
+      <img src={url} alt="Je foto van het glas" />
+      <Handle frame={frame} name="Rand" y={top} onMove={setTop} />
+      <Handle frame={frame} name="Bodem" y={bottom} onMove={setBottom} />
       <Handle
-        photo={photo}
+        frame={frame}
         className={`mark mark--${kind}`}
         name={NAMES[kind]}
-        y={markY}
+        y={yInPhoto(value, mark)}
         step={bottom - top}
         now={mark}
         text={`${percent(mark)}% van het glas`}
@@ -59,8 +61,8 @@ export function PhotoLines({ photoUrl, kind, value, onChange }: Props) {
 }
 
 interface HandleProps {
-  photo: React.RefObject<HTMLDivElement | null>
-  className: string
+  frame: React.RefObject<HTMLDivElement | null>
+  className?: string
   name: string
   /** Plaats op de foto: 0 = bovenaan, 1 = onderaan. */
   y: number
@@ -71,8 +73,8 @@ interface HandleProps {
 }
 
 function Handle({
-  photo,
-  className,
+  frame,
+  className = "",
   name,
   y,
   now = 1 - y,
@@ -83,7 +85,7 @@ function Handle({
   const grab = useRef<number | null>(null)
 
   const pointerY = (event: PointerEvent) => {
-    const box = photo.current?.getBoundingClientRect()
+    const box = frame.current?.getBoundingClientRect()
     return box ? (event.clientY - box.top) / box.height : y
   }
   const onKeyDown = (event: KeyboardEvent) => {

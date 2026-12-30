@@ -1,12 +1,7 @@
 import { screen } from "@testing-library/react"
-import { beforeEach, expect, it } from "vitest"
+import { expect, it } from "vitest"
 import { ApiError } from "@/api/types"
 import { EMILE, renderApp, testApi } from "@/test/renderApp"
-
-beforeEach(() => {
-  localStorage.clear()
-  sessionStorage.clear()
-})
 
 it("voegt een vriend toe met zijn ID", async () => {
   await testApi().register(EMILE)

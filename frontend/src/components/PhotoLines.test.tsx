@@ -5,7 +5,7 @@ import { PhotoLines, type PhotoLinesValue } from "./PhotoLines"
 
 function Harness({ initial }: { initial: PhotoLinesValue }) {
   const [value, setValue] = useState(initial)
-  return <PhotoLines photoUrl="x.jpg" kind="line" value={value} onChange={setValue} />
+  return <PhotoLines photo={new Blob()} kind="line" value={value} onChange={setValue} />
 }
 
 const start = { top: 0.1, bottom: 0.9, mark: 0.5 }
@@ -29,7 +29,7 @@ it("houdt de rand boven de bodem", () => {
 it("meldt niets als de lijn niet verder kan", () => {
   const onChange = vi.fn()
   const value = { ...start, mark: 1 }
-  render(<PhotoLines photoUrl="x.jpg" kind="level" value={value} onChange={onChange} />)
+  render(<PhotoLines photo={new Blob()} kind="level" value={value} onChange={onChange} />)
   fireEvent.keyDown(slider("Bier"), { key: "ArrowUp" })
   expect(onChange).not.toHaveBeenCalled()
 })

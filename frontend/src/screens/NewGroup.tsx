@@ -2,9 +2,9 @@ import { Link, useNavigate } from "@tanstack/react-router"
 import { type FormEvent, useState } from "react"
 import { useCreateGroup, useFriends } from "@/api/queries"
 import { Avatar } from "@/components/Avatar"
+import { Field } from "@/components/Field"
 import { Failed, FormError, Loading } from "@/components/States"
-import { TopBar } from "@/components/TopBar"
-import { Field } from "./Start"
+import { BackLink, TopBar } from "@/components/TopBar"
 
 export function NewGroup() {
   const friends = useFriends()
@@ -12,8 +12,7 @@ export function NewGroup() {
   const navigate = useNavigate()
   const [nameError, setNameError] = useState<string>()
   if (friends.isPending) return <Loading />
-  if (friends.isError)
-    return <Failed error={friends.error} onRetry={() => friends.refetch()} />
+  if (friends.isError) return <Failed query={friends} />
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -39,11 +38,7 @@ export function NewGroup() {
     <main className="screen">
       <TopBar
         title="Nieuwe groep"
-        back={(arrow) => (
-          <Link to="/groepen" className="back" aria-label="Terug naar je groepen">
-            {arrow}
-          </Link>
-        )}
+        back={<BackLink to="/groepen" label="Terug naar je groepen" />}
       />
       <form className="form" onSubmit={submit} noValidate>
         <Field label="Naam van de groep" name="group" maxLength={40} error={nameError} />

@@ -1,6 +1,9 @@
 export interface ScoredSplit {
+  id: string
   user_id: string
   brand: string
+  line: number
+  level: number
   score: number
   created_at: string
 }
@@ -11,12 +14,19 @@ export interface LeaderboardEntry {
   rank: number
 }
 
+/** Met de split erbij waarmee iemand hier staat. */
+export interface BrandEntry extends LeaderboardEntry {
+  split_id: string
+  line: number
+  level: number
+}
+
 export interface TotalEntry extends LeaderboardEntry {
   brands_played: number
 }
 
 export interface Leaderboard {
-  brands: { brand: string; entries: LeaderboardEntry[] }[]
+  brands: { brand: string; entries: BrandEntry[] }[]
   total: TotalEntry[]
 }
 
@@ -55,7 +65,15 @@ export function buildLeaderboard(splits: ScoredSplit[]): Leaderboard {
     }
     return {
       brand,
-      entries: rank(sorted.map(({ user_id, score }) => ({ user_id, score }))),
+      entries: rank(
+        sorted.map(({ id, user_id, score, line, level }) => ({
+          user_id,
+          score,
+          split_id: id,
+          line,
+          level,
+        })),
+      ),
     }
   })
 

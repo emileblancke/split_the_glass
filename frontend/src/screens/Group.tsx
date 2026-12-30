@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router"
-import { ChevronRight, Plus } from "lucide-react"
+import { Plus } from "lucide-react"
 import { useState } from "react"
 import {
   useAddMembers,
@@ -8,17 +8,18 @@ import {
   useLeaderboard,
   useLeaveGroup,
   useMyId,
+  usePrefetchLeaderboard,
   useSplits,
 } from "@/api/queries"
-import type { Glass, Group, Split } from "@/api/types"
+import type { Glass, Group } from "@/api/types"
 import { Avatar } from "@/components/Avatar"
 import { Card } from "@/components/Card"
+import { SplitLink } from "@/components/SplitLink"
 import { Empty, Failed, FormError, Loading } from "@/components/States"
-import { TopBar } from "@/components/TopBar"
+import { BackLink, TopBar } from "@/components/TopBar"
 import { formatAgo, formatMiss, formatScore } from "@/lib/format"
-
-export const GROUP_TABS = ["klassement", "glazen", "splits", "leden"] as const
-export type GroupTab = (typeof GROUP_TABS)[number]
+import { topOf } from "@/lib/glass"
+import { GROUP_TABS, type GroupTab } from "@/lib/groupTabs"
 
 const TAB_NAMES: Record<GroupTab, string> = {
   klassement: "Klassement",
@@ -34,9 +35,10 @@ export const brandsOf = (group: Group): string[] => [
 export function GroupScreen() {
   const { groupId } = useParams({ from: "/app/groepen/$groupId" })
   const { tab = "klassement" } = useSearch({ from: "/app/groepen/$groupId" })
+  usePrefetchLeaderboard(groupId)
   const query = useGroup(groupId)
   if (query.isPending) return <Loading />
-  if (query.isError) return <Failed error={query.error} onRetry={() => query.refetch()} />
+  if (query.isError) return <Failed query={query} />
   const group = query.data
   const count = group.members.length
 
@@ -45,11 +47,7 @@ export function GroupScreen() {
       <TopBar
         title={group.name}
         detail={`${count} ${count === 1 ? "lid" : "leden"}`}
-        back={(arrow) => (
-          <Link to="/groepen" className="back" aria-label="Terug naar je groepen">
-            {arrow}
-          </Link>
-        )}
+        back={<BackLink to="/groepen" label="Terug naar je groepen" />}
       />
       <nav className="segments" aria-label="Onderdelen van de groep">
         {GROUP_TABS.map((name) => (
@@ -117,8 +115,7 @@ function Player({ group, userId, detail }: PlayerProps) {
 
 function Standings({ group }: { group: Group }) {
   const board = useLeaderboard(group.id)
-  const splits = useSplits(group.id)
-  if (board.isPending || splits.isPending) return <div className="skeleton" />
+  if (board.isPending) return <div className="skeleton" />
   if (board.isError) return <FormError error={board.error} />
 
   const brands = brandsOf(group)
@@ -155,57 +152,30 @@ function Standings({ group }: { group: Group }) {
         <Card
           key={brand}
           title={brand}
-          image={group.glasses.find((glass) => glass.brand === brand)?.photo_url}
+          image={group.glasses.find((glass) => glass.brand === brand)?.thumb_url}
         >
           <ol className="list">
-            {entries.map((entry) => {
-              const split = splits.data?.findLast(
-                (s) =>
-                  s.user_id === entry.user_id &&
-                  s.brand === brand &&
-                  s.score === entry.score,
-              )
-              return (
-                <li key={entry.user_id}>
-                  <SplitLink split={split} groupId={group.id} tab="klassement">
-                    <span className="row__rank">{entry.rank}</span>
-                    <Player
-                      group={group}
-                      userId={entry.user_id}
-                      detail={split && formatMiss(split)}
-                    />
-                    <span className="row__score">{formatScore(entry.score)}</span>
-                  </SplitLink>
-                </li>
-              )
-            })}
+            {entries.map((entry) => (
+              <li key={entry.user_id}>
+                <SplitLink
+                  groupId={group.id}
+                  splitId={entry.split_id}
+                  from={{ tab: "klassement" }}
+                >
+                  <span className="row__rank">{entry.rank}</span>
+                  <Player
+                    group={group}
+                    userId={entry.user_id}
+                    detail={formatMiss(entry)}
+                  />
+                  <span className="row__score">{formatScore(entry.score)}</span>
+                </SplitLink>
+              </li>
+            ))}
           </ol>
         </Card>
       ))}
     </>
-  )
-}
-
-interface SplitLinkProps {
-  split?: Split
-  groupId: string
-  /** Waar je vertrekt, zodat de terugknop je daar weer brengt. */
-  tab: GroupTab
-  children: React.ReactNode
-}
-
-function SplitLink({ split, groupId, tab, children }: SplitLinkProps) {
-  if (!split) return <div className="row">{children}</div>
-  return (
-    <Link
-      to="/groepen/$groupId/splits/$splitId"
-      params={{ groupId, splitId: split.id }}
-      search={{ tab }}
-      className="row"
-    >
-      {children}
-      <ChevronRight className="row__more" aria-hidden />
-    </Link>
   )
 }
 
@@ -244,11 +214,10 @@ function Glasses({ group }: { group: Group }) {
 }
 
 function GlassPhoto({ glass }: { glass: Glass }) {
-  const y = glass.bottom - glass.line * (glass.bottom - glass.top)
   return (
     <div className="photo">
       <img src={glass.photo_url} alt={`Glas van ${glass.brand}`} loading="lazy" />
-      <span className="photo__line" style={{ top: `${y * 100}%` }} />
+      <span className="photo__line" style={topOf(glass, glass.line)} />
     </div>
   )
 }
@@ -257,7 +226,8 @@ function Splits({ group }: { group: Group }) {
   const splits = useSplits(group.id)
   if (splits.isPending) return <div className="skeleton" />
   if (splits.isError) return <FormError error={splits.error} />
-  if (splits.data.length === 0) {
+  const shown = splits.data.pages.flatMap((page) => page.splits)
+  if (shown.length === 0) {
     return (
       <Empty title="Nog geen splits">
         <p>Elke slok die je fotografeert, komt hier te staan.</p>
@@ -265,23 +235,35 @@ function Splits({ group }: { group: Group }) {
     )
   }
   return (
-    <ul className="card list">
-      {splits.data.map((split) => (
-        <li key={split.id}>
-          <SplitLink split={split} groupId={group.id} tab="splits">
-            <img className="row__photo" src={split.photo_url} alt="" loading="lazy" />
-            <span className="row__text">
-              <span className="row__name">{memberOf(group, split.user_id).name}</span>
-              <span className="row__detail">
-                {split.brand}, {formatAgo(split.created_at)}
+    <>
+      <ul className="card list">
+        {shown.map((split) => (
+          <li key={split.id}>
+            <SplitLink groupId={group.id} splitId={split.id} from={{ tab: "splits" }}>
+              <img className="row__photo" src={split.thumb_url} alt="" loading="lazy" />
+              <span className="row__text">
+                <span className="row__name">{memberOf(group, split.user_id).name}</span>
+                <span className="row__detail">
+                  {split.brand}, {formatAgo(split.created_at)}
+                </span>
+                <span className="row__detail">{formatMiss(split)}</span>
               </span>
-              <span className="row__detail">{formatMiss(split)}</span>
-            </span>
-            <span className="row__score">{formatScore(split.score)}</span>
-          </SplitLink>
-        </li>
-      ))}
-    </ul>
+              <span className="row__score">{formatScore(split.score)}</span>
+            </SplitLink>
+          </li>
+        ))}
+      </ul>
+      {splits.hasNextPage && (
+        <button
+          type="button"
+          className="btn"
+          disabled={splits.isFetchingNextPage}
+          onClick={() => splits.fetchNextPage()}
+        >
+          Toon meer
+        </button>
+      )}
+    </>
   )
 }
 
@@ -385,11 +367,7 @@ function LeaveGroup({ group }: { group: Group }) {
       </p>
       <FormError error={leave.error} />
       <div className="buttons">
-        <button
-          type="button"
-          className="btn btn--secondary"
-          onClick={() => setAsking(false)}
-        >
+        <button type="button" className="btn" onClick={() => setAsking(false)}>
           Blijven
         </button>
         <button

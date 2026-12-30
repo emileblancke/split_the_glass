@@ -7,7 +7,7 @@ export function AppShell() {
   const me = useMe()
   const matchRoute = useMatchRoute()
   if (me.isPending) return <Loading />
-  if (me.isError) return <Failed onRetry={() => me.refetch()} error={me.error} />
+  if (me.isError) return <Failed query={me} />
   if (!me.data) return <Navigate to="/" replace />
 
   // Tijdens een foto of een formulier leidt de navigatie alleen maar af.

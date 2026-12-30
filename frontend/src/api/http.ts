@@ -18,6 +18,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   const body =
     response.status === 204 ? undefined : await response.json().catch(() => undefined)
+  if (response.status === 413) throw new ApiError(413, "Deze foto is te groot.")
   if (!response.ok) throw new ApiError(response.status, detailOf(body))
   return body as T
 }
@@ -70,7 +71,9 @@ export const httpApi: Api = {
   leaveGroup: (groupId) => send("DELETE", `/groups/${id(groupId)}/members/me`),
 
   addGlass: (groupId, glass) => upload(`/groups/${id(groupId)}/glasses`, glass),
-  splits: (groupId) => get(`/groups/${id(groupId)}/splits`),
+  splits: (groupId, before) =>
+    get(`/groups/${id(groupId)}/splits${before ? `?before=${id(before)}` : ""}`),
+  split: (groupId, splitId) => get(`/groups/${id(groupId)}/splits/${id(splitId)}`),
   addSplit: (groupId, split) => upload(`/groups/${id(groupId)}/splits`, split),
   leaderboard: (groupId) => get(`/groups/${id(groupId)}/leaderboard`),
   bestSplits: () => get("/splits/best"),

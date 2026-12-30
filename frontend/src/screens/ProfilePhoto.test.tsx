@@ -5,10 +5,7 @@ import { fakeCamera } from "@/test/fakeCamera"
 import { EMILE, renderApp, testApi } from "@/test/renderApp"
 
 vi.mock("@/camera/photo", () => ({
-  selfieFromVideo: async () => ({
-    blob: new Blob(["x"], { type: "image/jpeg" }),
-    url: "data:image/jpeg;base64,eA==",
-  }),
+  selfieFromVideo: async () => new Blob(["x"], { type: "image/jpeg" }),
 }))
 
 const selfie = new Blob(["x"], { type: "image/jpeg" })
@@ -17,8 +14,6 @@ let api: Api
 
 beforeEach(async () => {
   fakeCamera()
-  localStorage.clear()
-  sessionStorage.clear()
   api = testApi()
   await api.register(EMILE)
 })

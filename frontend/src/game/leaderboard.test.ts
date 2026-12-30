@@ -11,6 +11,9 @@ const split = (
   brand,
   score,
   created_at,
+  id: `${user_id}-${brand}-${score}`,
+  line: 0.6,
+  level: 0.5,
 })
 
 describe("buildLeaderboard", () => {
@@ -24,8 +27,22 @@ describe("buildLeaderboard", () => {
       {
         brand: "Jupiler",
         entries: [
-          { user_id: "an", score: 90, rank: 1 },
-          { user_id: "bo", score: 70, rank: 2 },
+          {
+            user_id: "an",
+            score: 90,
+            rank: 1,
+            split_id: "an-Jupiler-90",
+            line: 0.6,
+            level: 0.5,
+          },
+          {
+            user_id: "bo",
+            score: 70,
+            rank: 2,
+            split_id: "bo-Jupiler-70",
+            line: 0.6,
+            level: 0.5,
+          },
         ],
       },
     ])

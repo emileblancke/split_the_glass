@@ -5,12 +5,12 @@ import type { Leaderboard } from "@/game/leaderboard"
 export interface User {
   id: string
   name: string
-  /** Het ID waarmee vrienden je toevoegen, bijvoorbeeld K7QM-3XRT. */
-  code: string
   photo_url: string | null
 }
 
 export interface Me extends User {
+  /** Het ID waarmee vrienden je toevoegen, bijvoorbeeld K7QM-3XRT. */
+  code: string
   email: string
 }
 
@@ -35,14 +35,14 @@ export interface Glass extends GlassEdges {
   /** Hoogte van de split-lijn: 0 = bodem, 1 = rand. */
   line: number
   photo_url: string
+  /** Dezelfde foto in het klein, voor lijsten. */
+  thumb_url: string
   added_by: string
-  created_at: string
 }
 
 export interface Group {
   id: string
   name: string
-  owner_id: string
   members: User[]
   glasses: Glass[]
 }
@@ -60,7 +60,14 @@ export interface Split extends GlassEdges {
   adjusted: boolean
   score: number
   photo_url: string
+  thumb_url: string
   created_at: string
+}
+
+/** De nieuwste eerst. Met het laatste id als `before` krijg je de volgende. */
+export interface SplitPage {
+  splits: Split[]
+  more: boolean
 }
 
 /** Een van je eigen splits, met de groep waar je hem speelde. */
@@ -107,7 +114,8 @@ export interface Api {
   leaveGroup(groupId: string): Promise<void>
 
   addGlass(groupId: string, glass: NewGlass): Promise<Glass>
-  splits(groupId: string): Promise<Split[]>
+  splits(groupId: string, before?: string): Promise<SplitPage>
+  split(groupId: string, splitId: string): Promise<Split>
   addSplit(groupId: string, split: NewSplit): Promise<Split>
   leaderboard(groupId: string): Promise<Leaderboard>
   /** Je eigen splits uit al je groepen, de beste eerst. */

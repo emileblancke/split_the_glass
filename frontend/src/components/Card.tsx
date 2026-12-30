@@ -12,7 +12,7 @@ export function Card({ title, detail, image, children }: Props) {
   return (
     <section className="card" aria-labelledby={id}>
       <header className="card__head">
-        {image && <img src={image} alt="" />}
+        {image && <img src={image} alt="" loading="lazy" />}
         <div>
           <h2 id={id}>{title}</h2>
           {detail && <p>{detail}</p>}

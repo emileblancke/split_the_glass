@@ -24,7 +24,7 @@ import {
 const KEY = "split-the-glass-demo"
 const DEMO_EDGES = { top: 0.16, bottom: 0.86 }
 
-type Player = Omit<User, "photo_url"> & { photo_url?: string | null }
+type Player = Omit<Me, "email" | "photo_url"> & { photo_url?: string | null }
 
 interface Account extends Player {
   email: string
@@ -33,13 +33,12 @@ interface Account extends Player {
 }
 
 type Photo = { url: string } | { look: SyntheticGlass }
-type StoredGlass = Omit<Glass, "photo_url"> & { photo: Photo }
-type StoredSplit = Omit<Split, "photo_url"> & { photo: Photo }
+type StoredGlass = Omit<Glass, "photo_url" | "thumb_url"> & { photo: Photo }
+type StoredSplit = Omit<Split, "photo_url" | "thumb_url"> & { photo: Photo }
 
 interface StoredGroup {
   id: string
   name: string
-  owner_id: string
   member_ids: string[]
   glasses: StoredGlass[]
   splits: StoredSplit[]
@@ -77,17 +76,15 @@ function newCode(): string {
 }
 
 // Een account van voor de profielfoto heeft er nog geen in de opslag staan.
-const publicUser = ({ id, name, code, photo_url }: Player): User => ({
+const publicUser = ({ id, name, photo_url }: Player): User => ({
   id,
   name,
-  code,
   photo_url: photo_url ?? null,
 })
 
 function demoGroupFor(userId: string): StoredGroup {
   const groupId = newId()
   const now = Date.now()
-  const created_at = new Date(now - 5000 * 60_000).toISOString()
   const glasses = DEMO_GLASSES.map(({ brand, line, look }, index) => ({
     id: `${groupId}-${index}`,
     brand,
@@ -95,7 +92,6 @@ function demoGroupFor(userId: string): StoredGroup {
     ...DEMO_EDGES,
     photo: { look: { ...look, level: 0.9, foam: 0.08 } },
     added_by: DEMO_FRIENDS[index % 2] ?? userId,
-    created_at,
   }))
   const splits = DEMO_SPLITS.flatMap(
     ({ brand, level, minutesAgo, user_id, adjusted }) => {
@@ -121,7 +117,6 @@ function demoGroupFor(userId: string): StoredGroup {
   return {
     id: groupId,
     name: DEMO_GROUP_NAME,
-    owner_id: DEMO_FRIENDS[0] ?? userId,
     member_ids: [userId, ...DEMO_FRIENDS],
     glasses,
     splits,
@@ -156,7 +151,7 @@ export function createMockApi({
   const people = (): Player[] => [...db.accounts, ...DEMO_PEOPLE]
   const person = (id: string): User => {
     const user = people().find((p) => p.id === id)
-    return user ? publicUser(user) : { id, name: "Onbekend", code: "", photo_url: null }
+    return user ? publicUser(user) : { id, name: "Onbekend", photo_url: null }
   }
   const byCode = (code: string): User => {
     const user = people().find((p) => p.code === normalizeCode(code))
@@ -169,19 +164,21 @@ export function createMockApi({
     if (!group) throw new ApiError(404, "Deze groep bestaat niet.")
     return group
   }
-  const photoUrl = (photo: Photo) => ("url" in photo ? photo.url : demoPhoto(photo.look))
+  const photoUrls = (photo: Photo) => {
+    const url = "url" in photo ? photo.url : demoPhoto(photo.look)
+    return { photo_url: url, thumb_url: url }
+  }
   const showGlass = ({ photo, ...glass }: StoredGlass): Glass => ({
     ...glass,
-    photo_url: photoUrl(photo),
+    ...photoUrls(photo),
   })
   const showSplit = ({ photo, ...split }: StoredSplit): Split => ({
     ...split,
-    photo_url: photoUrl(photo),
+    ...photoUrls(photo),
   })
   const showGroup = (group: StoredGroup): Group => ({
     id: group.id,
     name: group.name,
-    owner_id: group.owner_id,
     members: group.member_ids.map(person),
     glasses: group.glasses.map(showGlass),
   })
@@ -194,6 +191,7 @@ export function createMockApi({
   }
   const showMe = (account: Account): Me => ({
     ...publicUser(account),
+    code: account.code,
     email: account.email,
   })
   const changePhoto = (photo_url: string | null): Me => {
@@ -307,7 +305,6 @@ export function createMockApi({
       const group: StoredGroup = {
         id: newId(),
         name: name.trim(),
-        owner_id: me.id,
         member_ids: [...new Set([me.id, ...member_ids])],
         glasses: [],
         splits: [],
@@ -349,7 +346,6 @@ export function createMockApi({
         bottom,
         photo: { url: await storePhoto(photo) },
         added_by: current().id,
-        created_at: new Date().toISOString(),
       }
       group.glasses.push(glass)
       save()
@@ -357,7 +353,13 @@ export function createMockApi({
     },
     async splits(groupId) {
       await wait()
-      return myGroup(groupId).splits.map(showSplit).reverse()
+      return { splits: myGroup(groupId).splits.map(showSplit).reverse(), more: false }
+    },
+    async split(groupId, splitId) {
+      await wait()
+      const split = myGroup(groupId).splits.find(({ id }) => id === splitId)
+      if (!split) throw new ApiError(404, "Deze split bestaat niet.")
+      return showSplit(split)
     },
     async addSplit(groupId, { glass_id, level, adjusted, top, bottom, photo }) {
       await wait()

@@ -9,8 +9,7 @@ import { TopBar } from "@/components/TopBar"
 export function Groups() {
   const groups = useGroups()
   if (groups.isPending) return <Loading />
-  if (groups.isError)
-    return <Failed error={groups.error} onRetry={() => groups.refetch()} />
+  if (groups.isError) return <Failed query={groups} />
   return (
     <main className="screen">
       <TopBar

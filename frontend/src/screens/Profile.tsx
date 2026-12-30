@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router"
 import { Camera, ChevronRight, Download, LogOut, Trophy } from "lucide-react"
-import { isDemo } from "@/api/env"
 import { useLogout, useMe, useSetPhoto } from "@/api/queries"
 import { Avatar } from "@/components/Avatar"
+import { DemoNote } from "@/components/DemoNote"
 import { FormError, Loading } from "@/components/States"
 import { TopBar } from "@/components/TopBar"
 import { useInstall } from "@/lib/useInstall"
@@ -24,14 +24,14 @@ export function Profile() {
       </div>
       <FormError error={setPhoto.error} />
       <div className="buttons">
-        <Link to="/profiel/foto" className="btn btn--secondary">
+        <Link to="/profiel/foto" className="btn">
           <Camera aria-hidden />
           {me.data.photo_url ? "Andere foto" : "Profielfoto instellen"}
         </Link>
         {me.data.photo_url && (
           <button
             type="button"
-            className="btn btn--secondary"
+            className="btn"
             disabled={setPhoto.isPending}
             onClick={() => setPhoto.mutate(null)}
           >
@@ -39,22 +39,17 @@ export function Profile() {
           </button>
         )}
       </div>
-      <Link to="/profiel/beste-splits" className="btn btn--secondary btn--forward">
+      <Link to="/profiel/beste-splits" className="btn btn--forward">
         <Trophy aria-hidden />
         Mijn beste splits
         <ChevronRight aria-hidden />
       </Link>
       <Install />
-      {isDemo && (
-        <p className="note">
-          Dit is een demo. Je account en je foto's blijven op dit toestel, en je
-          medespelers zijn verzonnen.
-        </p>
-      )}
+      <DemoNote />
       <FormError error={logout.error} />
       <button
         type="button"
-        className="btn btn--secondary"
+        className="btn"
         disabled={logout.isPending}
         onClick={() => logout.mutate()}
       >

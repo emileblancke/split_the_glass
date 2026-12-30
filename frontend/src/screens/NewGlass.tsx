@@ -1,11 +1,12 @@
-import { Link, useNavigate, useParams } from "@tanstack/react-router"
+import { useNavigate, useParams } from "@tanstack/react-router"
 import { type FormEvent, useState } from "react"
 import { useAddGlass, useGroup } from "@/api/queries"
 import { Camera } from "@/camera/Camera"
 import type { Photo } from "@/camera/photo"
+import { Field } from "@/components/Field"
 import { PhotoLines, type PhotoLinesValue } from "@/components/PhotoLines"
 import { Failed, FormError, Loading } from "@/components/States"
-import { TopBar } from "@/components/TopBar"
+import { BackLink, TopBar } from "@/components/TopBar"
 import { readPhoto } from "@/vision/readPhoto"
 import { brandsOf } from "./Group"
 
@@ -16,7 +17,7 @@ export function NewGlass() {
   const group = useGroup(groupId)
   const [photo, setPhoto] = useState<Photo | null>(null)
   if (group.isPending) return <Loading />
-  if (group.isError) return <Failed error={group.error} onRetry={() => group.refetch()} />
+  if (group.isError) return <Failed query={group} />
   return (
     <main className="screen">
       <TopBar
@@ -26,17 +27,14 @@ export function NewGlass() {
             ? "Tot waar moet het bier na één slok staan?"
             : "Maak een foto van het glas"
         }
-        back={(arrow) => (
-          <Link
+        back={
+          <BackLink
             to="/groepen/$groupId"
             params={{ groupId }}
             search={{ tab: "glazen" }}
-            className="back"
-            aria-label="Terug naar de glazen"
-          >
-            {arrow}
-          </Link>
-        )}
+            label="Terug naar de glazen"
+          />
+        }
       />
       {photo ? (
         <GlassForm
@@ -90,23 +88,20 @@ function GlassForm({ groupId, photo, brands, onRetake }: FormProps) {
 
   return (
     <form className="form" onSubmit={submit} noValidate>
-      <PhotoLines photoUrl={photo.url} kind="line" value={lines} onChange={setLines} />
-      <div className="field">
-        <label htmlFor="brand">Biermerk</label>
-        <input
-          id="brand"
-          value={brand}
-          maxLength={40}
-          autoComplete="off"
-          aria-invalid={missing || undefined}
-          aria-describedby={missing ? "brand-error" : undefined}
-          onChange={(event) => setBrand(event.target.value)}
-        />
-        {missing && (
-          <p id="brand-error" className="field__error">
-            Vul het biermerk in. Dat is de categorie in het klassement.
-          </p>
-        )}
+      <PhotoLines photo={photo.blob} kind="line" value={lines} onChange={setLines} />
+      <Field
+        label="Biermerk"
+        name="brand"
+        value={brand}
+        maxLength={40}
+        autoComplete="off"
+        error={
+          missing
+            ? "Vul het biermerk in. Dat is de categorie in het klassement."
+            : undefined
+        }
+        onChange={(event) => setBrand(event.target.value)}
+      >
         {brands.length > 0 && (
           <div className="chips">
             {brands.map((name) => (
@@ -122,10 +117,10 @@ function GlassForm({ groupId, photo, brands, onRetake }: FormProps) {
             ))}
           </div>
         )}
-      </div>
+      </Field>
       <FormError error={add.error} />
       <div className="buttons">
-        <button type="button" className="btn btn--secondary" onClick={onRetake}>
+        <button type="button" className="btn" onClick={onRetake}>
           Nieuwe foto
         </button>
         <button type="submit" className="btn btn--primary" disabled={add.isPending}>

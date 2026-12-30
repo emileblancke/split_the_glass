@@ -1,10 +1,11 @@
 import { Link, useParams, useSearch } from "@tanstack/react-router"
 import { Plus } from "lucide-react"
-import { useGroup, useMyId, useSplits } from "@/api/queries"
+import { useGroup, useMyId, useSplit } from "@/api/queries"
 import type { Split } from "@/api/types"
-import { Empty, Failed, Loading } from "@/components/States"
-import { TopBar } from "@/components/TopBar"
+import { Failed, Loading } from "@/components/States"
+import { BackLink, TopBar } from "@/components/TopBar"
 import { formatAgo, formatMiss, formatScore } from "@/lib/format"
+import { topOf } from "@/lib/glass"
 
 export function SplitDetail() {
   const { groupId, splitId } = useParams({
@@ -18,61 +19,40 @@ export function SplitDetail() {
     from: "/app/groepen/$groupId/splits/$splitId",
   })
   const group = useGroup(groupId)
-  const splits = useSplits(groupId)
+  const split = useSplit(groupId, splitId)
   const me = useMyId()
-  if (group.isPending || splits.isPending) return <Loading />
-  if (group.isError) return <Failed error={group.error} onRetry={() => group.refetch()} />
-  if (splits.isError)
-    return <Failed error={splits.error} onRetry={() => splits.refetch()} />
+  if (group.isPending || split.isPending) return <Loading />
+  if (group.isError) return <Failed query={group} />
+  if (split.isError) return <Failed query={split} />
 
-  const split = splits.data.find((s) => s.id === splitId)
-  const player = group.data.members.find((member) => member.id === split?.user_id)
-  const title =
-    split?.user_id === me ? "Jouw split" : `Split van ${player?.name ?? "een oud-lid"}`
+  const { user_id, created_at } = split.data
+  const mine = user_id === me
+  const player = group.data.members.find((member) => member.id === user_id)
 
   return (
     <main className="screen">
       <TopBar
-        title={split ? title : "Split"}
-        detail={split && formatAgo(split.created_at)}
-        back={(arrow) =>
+        title={mine ? "Jouw split" : `Split van ${player?.name ?? "een oud-lid"}`}
+        detail={formatAgo(created_at)}
+        back={
           van === "beste" ? (
-            <Link
-              to="/profiel/beste-splits"
-              className="back"
-              aria-label="Terug naar je beste splits"
-            >
-              {arrow}
-            </Link>
+            <BackLink to="/profiel/beste-splits" label="Terug naar je beste splits" />
           ) : (
-            <Link
+            <BackLink
               to="/groepen/$groupId"
               params={{ groupId }}
               search={{ tab }}
-              className="back"
-              aria-label={
+              label={
                 tab === "splits" ? "Terug naar de splits" : "Terug naar het klassement"
               }
-            >
-              {arrow}
-            </Link>
+            />
           )
         }
       />
-      {split ? (
-        <Result split={split} fresh={Boolean(nieuw)} />
-      ) : (
-        <Empty title="Deze split bestaat niet meer">
-          <p>Bekijk de andere splits in de groep.</p>
-        </Empty>
-      )}
-      {split?.user_id === me && (
+      <Result split={split.data} fresh={Boolean(nieuw)} />
+      {mine && (
         <div className="buttons">
-          <Link
-            to="/groepen/$groupId"
-            params={{ groupId }}
-            className="btn btn--secondary"
-          >
+          <Link to="/groepen/$groupId" params={{ groupId }} className="btn">
             Klassement
           </Link>
           <Link
@@ -95,16 +75,14 @@ interface ResultProps {
 }
 
 function Result({ split, fresh }: ResultProps) {
-  const at = (height: number) =>
-    `${(split.bottom - height * (split.bottom - split.top)) * 100}%`
   return (
-    <article className="card result" data-fresh={fresh}>
+    <article className="card" data-fresh={fresh}>
       <div className="photo">
         <img src={split.photo_url} alt={`Glas van ${split.brand} na de slok`} />
-        <span className="photo__level" style={{ top: at(split.level) }}>
+        <span className="photo__level" style={topOf(split, split.level)}>
           <span className="photo__tag">Bier</span>
         </span>
-        <span className="photo__line" style={{ top: at(split.line) }}>
+        <span className="photo__line" style={topOf(split, split.line)}>
           <span className="photo__tag">Lijn</span>
         </span>
       </div>

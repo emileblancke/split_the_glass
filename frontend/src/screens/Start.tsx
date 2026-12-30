@@ -1,15 +1,19 @@
 import { Navigate } from "@tanstack/react-router"
 import { type FormEvent, useState } from "react"
-import { isDemo } from "@/api/env"
 import { useMe, useSignIn } from "@/api/queries"
+import type { NewAccount } from "@/api/types"
+import { DemoNote } from "@/components/DemoNote"
+import { Field } from "@/components/Field"
 import { FormError, Loading } from "@/components/States"
 import { pendingInvite } from "@/lib/pendingInvite"
 
 type Mode = "register" | "login"
-type Fields = { name: string; email: string; password: string }
 
-function problems(mode: Mode, { name, email, password }: Fields): Partial<Fields> {
-  const found: Partial<Fields> = {}
+function problems(
+  mode: Mode,
+  { name, email, password }: NewAccount,
+): Partial<NewAccount> {
+  const found: Partial<NewAccount> = {}
   if (mode === "register" && !name.trim()) found.name = "Vul je naam in."
   if (!/^\S+@\S+\.\S+$/.test(email.trim())) found.email = "Vul een geldig e-mailadres in."
   if (mode === "register" && password.length < 8) {
@@ -44,18 +48,13 @@ export function Start() {
       >
         {mode === "register" ? "Ik heb al een account" : "Ik ben nieuw hier"}
       </button>
-      {isDemo && (
-        <p className="note">
-          Dit is een demo. Je account en je foto's blijven op dit toestel, en je
-          medespelers zijn verzonnen.
-        </p>
-      )}
+      <DemoNote />
     </main>
   )
 }
 
 function SignInForm({ mode }: { mode: Mode }) {
-  const [errors, setErrors] = useState<Partial<Fields>>({})
+  const [errors, setErrors] = useState<Partial<NewAccount>>({})
   const signIn = useSignIn(mode)
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -110,31 +109,5 @@ function SignInForm({ mode }: { mode: Mode }) {
             : "Inloggen"}
       </button>
     </form>
-  )
-}
-
-type FieldProps = React.ComponentProps<"input"> & {
-  label: string
-  name: string
-  error?: string
-}
-
-export function Field({ label, error, ...input }: FieldProps) {
-  const errorId = `${input.name}-error`
-  return (
-    <div className="field">
-      <label htmlFor={input.name}>{label}</label>
-      <input
-        id={input.name}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        {...input}
-      />
-      {error && (
-        <p id={errorId} className="field__error">
-          {error}
-        </p>
-      )}
-    </div>
   )
 }

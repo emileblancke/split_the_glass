@@ -1,24 +1,21 @@
-import { Link, useNavigate } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
 import { useRef, useState } from "react"
 import { useSetPhoto } from "@/api/queries"
 import { CameraNote } from "@/camera/CameraNote"
-import { type Picture, selfieFromVideo } from "@/camera/photo"
+import { selfieFromVideo } from "@/camera/photo"
 import { useCamera } from "@/camera/useCamera"
+import { useObjectUrl } from "@/camera/useObjectUrl"
 import { FormError } from "@/components/States"
-import { TopBar } from "@/components/TopBar"
+import { BackLink, TopBar } from "@/components/TopBar"
 
 export function ProfilePhoto() {
-  const [picture, setPicture] = useState<Picture | null>(null)
+  const [picture, setPicture] = useState<Blob | null>(null)
   return (
     <main className="screen">
       <TopBar
         title="Profielfoto"
         detail="Je vrienden en je groepen zien deze foto"
-        back={(arrow) => (
-          <Link to="/profiel" className="back" aria-label="Terug naar je profiel">
-            {arrow}
-          </Link>
-        )}
+        back={<BackLink to="/profiel" label="Terug naar je profiel" />}
       />
       {picture ? (
         <Keep picture={picture} onRetake={() => setPicture(null)} />
@@ -29,7 +26,7 @@ export function ProfilePhoto() {
   )
 }
 
-function Selfie({ onPicture }: { onPicture: (picture: Picture) => void }) {
+function Selfie({ onPicture }: { onPicture: (picture: Blob) => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const camera = useCamera(video, "user")
   const [error, setError] = useState<Error | null>(null)
@@ -65,17 +62,18 @@ function Selfie({ onPicture }: { onPicture: (picture: Picture) => void }) {
   )
 }
 
-function Keep({ picture, onRetake }: { picture: Picture; onRetake: () => void }) {
+function Keep({ picture, onRetake }: { picture: Blob; onRetake: () => void }) {
+  const url = useObjectUrl(picture)
   const save = useSetPhoto()
   const navigate = useNavigate()
   return (
     <div className="camera">
       <div className="viewfinder viewfinder--round">
-        <img src={picture.url} alt="Je nieuwe profielfoto" />
+        <img src={url} alt="Je nieuwe profielfoto" />
       </div>
       <FormError error={save.error} />
       <div className="buttons">
-        <button type="button" className="btn btn--secondary" onClick={onRetake}>
+        <button type="button" className="btn" onClick={onRetake}>
           Opnieuw
         </button>
         <button
@@ -83,7 +81,7 @@ function Keep({ picture, onRetake }: { picture: Picture; onRetake: () => void })
           className="btn btn--primary"
           disabled={save.isPending}
           onClick={() =>
-            save.mutate(picture.blob, { onSuccess: () => navigate({ to: "/profiel" }) })
+            save.mutate(picture, { onSuccess: () => navigate({ to: "/profiel" }) })
           }
         >
           {save.isPending ? "Even geduld…" : "Bewaren"}

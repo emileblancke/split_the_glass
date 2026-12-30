@@ -7,9 +7,10 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router"
 import { AppShell } from "./components/AppShell"
+import { GROUP_TABS, type GroupTab } from "./lib/groupTabs"
 import { BestSplits } from "./screens/BestSplits"
 import { Friends } from "./screens/Friends"
-import { GROUP_TABS, GroupScreen, type GroupTab } from "./screens/Group"
+import { GroupScreen } from "./screens/Group"
 import { Groups } from "./screens/Groups"
 import { Invite } from "./screens/Invite"
 import { NewGlass } from "./screens/NewGlass"

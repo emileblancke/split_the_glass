@@ -7,7 +7,7 @@ import { Camera } from "@/camera/Camera"
 import type { Photo } from "@/camera/photo"
 import { PhotoLines, type PhotoLinesValue } from "@/components/PhotoLines"
 import { Empty, Failed, FormError, Loading } from "@/components/States"
-import { TopBar } from "@/components/TopBar"
+import { BackLink, TopBar } from "@/components/TopBar"
 import { readPhoto } from "@/vision/readPhoto"
 
 export function NewSplit() {
@@ -15,23 +15,20 @@ export function NewSplit() {
   const group = useGroup(groupId)
   const [photo, setPhoto] = useState<Photo | null>(null)
   if (group.isPending) return <Loading />
-  if (group.isError) return <Failed error={group.error} onRetry={() => group.refetch()} />
+  if (group.isError) return <Failed query={group} />
   const ready = group.data.glasses.length > 0
   return (
     <main className="screen">
       <TopBar
         title={photo ? "Klopt de meting?" : "Nieuwe split"}
         detail={photo || !ready ? undefined : "Neem één slok en maak dan je foto"}
-        back={(arrow) => (
-          <Link
+        back={
+          <BackLink
             to="/groepen/$groupId"
             params={{ groupId }}
-            className="back"
-            aria-label="Terug naar de groep"
-          >
-            {arrow}
-          </Link>
-        )}
+            label="Terug naar de groep"
+          />
+        }
       />
       {!ready && (
         <Empty title="Nog geen glas om te splitten">
@@ -105,7 +102,7 @@ function SplitForm({ group, photo, onRetake }: FormProps) {
           : "De app ziet het bier niet goed. Zet de strepen zelf op de rand, de bodem en de bovenkant van het bier."}
       </p>
       <PhotoLines
-        photoUrl={photo.url}
+        photo={photo.blob}
         kind="level"
         value={lines}
         onChange={(next) => {
@@ -134,7 +131,7 @@ function SplitForm({ group, photo, onRetake }: FormProps) {
                   checked={glassId === glass.id}
                   onChange={() => setGlassId(glass.id)}
                 />
-                <img src={glass.photo_url} alt="" />
+                <img src={glass.thumb_url} alt="" />
                 {nth > 1 ? `${glass.brand} ${nth}` : glass.brand}
               </label>
             )
@@ -148,7 +145,7 @@ function SplitForm({ group, photo, onRetake }: FormProps) {
       </fieldset>
       <FormError error={add.error} />
       <div className="buttons">
-        <button type="button" className="btn btn--secondary" onClick={onRetake}>
+        <button type="button" className="btn" onClick={onRetake}>
           Nieuwe foto
         </button>
         <button type="submit" className="btn btn--primary" disabled={add.isPending}>

@@ -12,7 +12,6 @@ vi.mock("@/camera/photo", () => ({
   createFrameGrabber: () => () => renderGlass({ noise: 4 }),
   photoFromVideo: async () => ({
     blob: new Blob(["x"], { type: "image/jpeg" }),
-    url: "data:image/jpeg;base64,eA==",
     frame: renderGlass({ width: 240, height: 320, noise: 4, ...frame }),
   }),
 }))
@@ -25,13 +24,12 @@ async function takePhoto(user: UserEvent) {
 }
 
 const file = new File(["x"], "glas.jpg", { type: "image/jpeg" })
+const SPLIT = { adjusted: false, top: 0.16, bottom: 0.86, photo: file }
 let api: Api
 let groupId: string
 
 beforeEach(async () => {
   fakeCamera()
-  localStorage.clear()
-  sessionStorage.clear()
   Object.assign(frame, { level: 0.55, halfWidth: 0.24 })
   api = testApi()
   await api.register(EMILE)
@@ -61,7 +59,7 @@ it("speelt een beurt van het plusje tot de score", async () => {
   await user.click(await screen.findByRole("radio", { name: "Stella" }))
   await user.click(screen.getByRole("button", { name: "Toon mijn score" }))
   expect(await screen.findByText(/te veel gedronken/)).toBeVisible()
-  const [split] = await api.splits(groupId)
+  const [split] = (await api.splits(groupId)).splits
   expect(split).toMatchObject({ brand: "Stella", adjusted: false })
   expect(split?.score).toBeGreaterThan(65)
   expect(split?.score).toBeLessThan(85)
@@ -108,7 +106,7 @@ it("weigert een score zolang niemand het bier heeft aangeduid", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Zet eerst de witte streep op het bier.",
   )
-  expect(await api.splits(groupId)).toHaveLength(0)
+  expect((await api.splits(groupId)).splits).toHaveLength(0)
 })
 
 it("zegt dat je nog een glas moet kiezen", async () => {
@@ -216,4 +214,21 @@ it("nodigt uit om te spelen als je nog geen splits hebt", async () => {
   renderApp("/profiel/beste-splits", api)
   expect(await screen.findByRole("heading", { name: "Nog geen splits" })).toBeVisible()
   expect(screen.getByRole("link", { name: "Naar je groepen" })).toBeVisible()
+})
+
+it("toont oudere splits pas als je erom vraagt", async () => {
+  const { id } = await addGlass("Stella", 0.6)
+  for (const level of [0.5, 0.55, 0.6])
+    await api.addSplit(groupId, { ...SPLIT, glass_id: id, level })
+  const { splits } = await api.splits(groupId)
+  api.splits = async (_group, before) =>
+    before
+      ? { splits: splits.slice(2), more: false }
+      : { splits: splits.slice(0, 2), more: true }
+  const { user } = renderApp(`/groepen/${groupId}?tab=splits`, api)
+  const more = await screen.findByRole("button", { name: "Toon meer" })
+  expect(screen.getAllByRole("listitem")).toHaveLength(2)
+  await user.click(more)
+  await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(3))
+  expect(screen.queryByRole("button", { name: "Toon meer" })).toBeNull()
 })

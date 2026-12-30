@@ -1,11 +1,6 @@
 import { screen } from "@testing-library/react"
-import { beforeEach, expect, it } from "vitest"
+import { expect, it } from "vitest"
 import { EMILE, renderApp, testApi } from "@/test/renderApp"
-
-beforeEach(() => {
-  localStorage.clear()
-  sessionStorage.clear()
-})
 
 it("brengt je na het aanmaken van een account naar je groepen", async () => {
   const { user, history } = renderApp("/")

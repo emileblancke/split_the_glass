@@ -1,26 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest"
+import { EMILE, testApi } from "@/test/renderApp"
 import type { Api } from "../types"
-import { createMockApi } from "./mockApi"
 
 const photo = new Blob(["x"], { type: "image/jpeg" })
-const emile = { name: "Emile", email: "emile@voorbeeld.test", password: "lekker-pintje" }
 const edges = { top: 0.16, bottom: 0.86 }
 
 let api: Api
-let storage: Storage
-
-const open = () =>
-  createMockApi({
-    storage,
-    storePhoto: async () => "data:image/jpeg;base64,eA==",
-    demoPhoto: () => "data:image/jpeg;base64,ZA==",
-    latency: 0,
-  })
 
 beforeEach(() => {
-  localStorage.clear()
-  storage = localStorage
-  api = open()
+  api = testApi()
 })
 
 describe("account", () => {
@@ -28,33 +16,33 @@ describe("account", () => {
     expect(await api.me()).toBeNull()
   })
   it("logt in na het aanmaken van een account", async () => {
-    await api.register(emile)
-    expect(await api.me()).toMatchObject({ name: "Emile", email: emile.email })
+    await api.register(EMILE)
+    expect(await api.me()).toMatchObject({ name: "Emile", email: EMILE.email })
   })
   it("blijft ingelogd als de app opnieuw opent", async () => {
-    await api.register(emile)
-    api = open()
-    expect(await api.me()).toMatchObject({ email: emile.email })
+    await api.register(EMILE)
+    api = testApi()
+    expect(await api.me()).toMatchObject({ email: EMILE.email })
   })
   it("weigert een e-mailadres dat al bestaat", async () => {
-    await api.register(emile)
+    await api.register(EMILE)
     await expect(
-      api.register({ ...emile, email: "EMILE@voorbeeld.test" }),
+      api.register({ ...EMILE, email: "EMILE@voorbeeld.test" }),
     ).rejects.toMatchObject({ status: 409 })
   })
   it("weigert een fout wachtwoord", async () => {
-    await api.register(emile)
+    await api.register(EMILE)
     await api.logout()
     await expect(
-      api.login({ email: emile.email, password: "fout" }),
+      api.login({ email: EMILE.email, password: "fout" }),
     ).rejects.toMatchObject({
       status: 401,
     })
     expect(await api.me()).toBeNull()
   })
   it("bewaart het wachtwoord niet leesbaar in de browser", async () => {
-    await api.register(emile)
-    expect(JSON.stringify({ ...localStorage })).not.toContain(emile.password)
+    await api.register(EMILE)
+    expect(JSON.stringify({ ...localStorage })).not.toContain(EMILE.password)
   })
   it("weigert alles als je niet ingelogd bent", async () => {
     await expect(api.groups()).rejects.toMatchObject({ status: 401 })
@@ -63,7 +51,7 @@ describe("account", () => {
 
 describe("vrienden", () => {
   beforeEach(async () => {
-    await api.register(emile)
+    await api.register(EMILE)
   })
   it("voegt een vriend toe met zijn ID", async () => {
     await api.addFriend("noor-2345")
@@ -85,12 +73,12 @@ describe("vrienden", () => {
 
 describe("groepen", () => {
   beforeEach(async () => {
-    await api.register(emile)
+    await api.register(EMILE)
   })
   it("start met een demogroep waarin al gespeeld is", async () => {
     const [demo] = await api.groups()
     expect(demo?.name).toContain("demo")
-    expect((await api.splits(demo?.id ?? "")).length).toBeGreaterThan(3)
+    expect((await api.splits(demo?.id ?? "")).splits.length).toBeGreaterThan(3)
   })
   it("maakt een groep met vrienden, en jij zit er zelf ook in", async () => {
     const noor = await api.addFriend("NOOR2345")
@@ -120,7 +108,7 @@ describe("groepen", () => {
 describe("glazen en splits", () => {
   let groupId: string
   beforeEach(async () => {
-    await api.register(emile)
+    await api.register(EMILE)
     groupId = (await api.createGroup({ name: "Vrijdag", member_ids: [] })).id
   })
   it("voegt een glas toe aan de inventaris van de groep", async () => {
@@ -177,7 +165,7 @@ describe("glazen en splits", () => {
     const base = { glass_id: glass.id, adjusted: false, photo, ...edges }
     await api.addSplit(groupId, { ...base, level: 0.5 })
     await api.addSplit(groupId, { ...base, level: 0.6 })
-    expect((await api.splits(groupId)).map((s) => s.level)).toEqual([0.6, 0.5])
+    expect((await api.splits(groupId)).splits.map((s) => s.level)).toEqual([0.6, 0.5])
   })
   it("zet je eigen beste splits uit al je groepen op een rij", async () => {
     const saturday = (await api.createGroup({ name: "Zaterdag", member_ids: [] })).id

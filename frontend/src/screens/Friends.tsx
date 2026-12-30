@@ -11,8 +11,7 @@ export function Friends() {
   const me = useMe()
   const friends = useFriends()
   if (friends.isPending || !me.data) return <Loading />
-  if (friends.isError)
-    return <Failed error={friends.error} onRetry={() => friends.refetch()} />
+  if (friends.isError) return <Failed query={friends} />
   return (
     <main className="screen">
       <TopBar title="Vrienden" />
@@ -62,7 +61,7 @@ function MyCode({ code }: { code: string }) {
     <section className="card card--pad mycode" aria-labelledby="my-code">
       <h2 id="my-code">Jouw ID</h2>
       <p className="mycode__code">{formatCode(code)}</p>
-      <button type="button" className="btn btn--secondary" onClick={share}>
+      <button type="button" className="btn" onClick={share}>
         <Share2 aria-hidden />
         Deel je link
       </button>
