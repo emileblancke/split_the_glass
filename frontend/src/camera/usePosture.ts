@@ -1,7 +1,7 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { createPosture, type Posture } from "./posture"
 
-/** Op een iPhone moet de speler eerst toestemming geven, met een tik. */
+/** Een iPhone en een recente Chrome vragen eerst toestemming, na een tik. */
 type AskingMotionEvent = typeof DeviceMotionEvent & {
   requestPermission?: () => Promise<"granted" | "denied">
 }

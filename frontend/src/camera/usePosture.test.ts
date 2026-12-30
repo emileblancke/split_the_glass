@@ -21,7 +21,7 @@ it("volgt de sensor meteen als er geen toestemming nodig is", async () => {
   expect(result.current.ask).toBeNull()
 })
 
-it("vraagt op een iPhone eerst om een tik", async () => {
+it("vraagt eerst om een tik als de telefoon toestemming nodig heeft", async () => {
   const requestPermission = vi
     .fn()
     .mockRejectedValueOnce(new DOMException("geen tik", "NotAllowedError"))

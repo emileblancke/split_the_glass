@@ -102,7 +102,7 @@ Kaarten en foto's 16px, knoppen en velden 12px, kleine foto's 8px. Initialen sta
 - **Bevestiging in een rij** (`.confirm`): de vraag met de naam bovenaan, de knoppen eronder.
 - **Segmentknop** (`.segments`): wisselt tussen de vier onderdelen van een groep.
 - **Foto met lijnen** (`components/PhotoLines.tsx`): amber is de split-lijn, wit is het bier, gestreept zijn rand en bodem. Amber en wit hebben een dun donker randje (`--line-edge`), anders vallen ze weg op bier en schuim. Alleen de greep sleept, zodat je over de foto kunt scrollen.
-- **Camera** (`camera/Camera.tsx`): de rand is rood of groen, met altijd een korte aanwijzing erbij. Houd je de gsm scheef, dan kan je geen foto nemen. Een iPhone vraagt eerst toestemming voor de sensor, via de knop "Waterpas aanzetten".
+- **Camera** (`camera/Camera.tsx`): de rand is rood of groen, met altijd een korte aanwijzing erbij. Houd je de gsm scheef, dan kan je geen foto nemen. Vraagt de telefoon toestemming voor de sensor, dan komt eerst de knop "Waterpas aanzetten". Pas daarna kan je een foto nemen. Wie weigert, speelt verder op het beeld alleen.
 - **Nieuwe score:** eerst zakt het bierniveau, dan verschijnt de lijn, dan de score. Dit is de enige animatie met een verhaal. Ze vervalt als het toestel om minder beweging vraagt.
 
 ## Do's and Don'ts

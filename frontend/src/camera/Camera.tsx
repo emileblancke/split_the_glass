@@ -33,7 +33,7 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const live = camera === "live"
-  const good = live && hint === "ok"
+  const good = live && !ask && hint === "ok"
   // De sensor is zeker, dus een scheve gsm mag nooit. Het beeld kan zich vergissen.
   const crooked = hint === "sideways" || hint === "pitched"
 
@@ -94,7 +94,7 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
         {live && (
           <p className="hint" role="status">
             {good ? <Check aria-hidden /> : <TriangleAlert aria-hidden />}
-            {HINTS[hint]}
+            {ask ? "Zet eerst de waterpas aan" : HINTS[hint]}
           </p>
         )}
       </div>
@@ -106,7 +106,7 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
       )}
 
       {live && ask && (
-        <button type="button" className="btn btn--secondary" onClick={ask}>
+        <button type="button" className="btn btn--primary" onClick={ask}>
           <Ruler aria-hidden />
           Waterpas aanzetten
         </button>
@@ -136,7 +136,7 @@ export function Camera({ onPhoto }: { onPhoto: (photo: Photo) => void }) {
             onClick={shoot}
           />
         )}
-        {live && impatient && !good && !crooked && (
+        {live && impatient && !good && !ask && !crooked && (
           <button
             type="button"
             className="btn btn--quiet"
