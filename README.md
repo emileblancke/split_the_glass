@@ -106,6 +106,9 @@ email addresses and photos, so keep it somewhere safe.
 sudo ./server/backup.sh
 ```
 
+When a player deletes something, it stays in backups made before that. So do not keep old
+backups longer than you need them.
+
 To put one back, which replaces what is there now. A damaged file changes nothing.
 
 ```bash

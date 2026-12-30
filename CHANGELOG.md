@@ -23,6 +23,8 @@ First version.
   groups, in your profile.
 - **Profile photos**: take a selfie with the camera in the app. Friends, group members and
   anyone with your ID see it instead of your initials.
+- **Deleting**: players can delete their own splits, glasses, profile photo and whole account.
+  Scores of others stay. A group disappears with its last member.
 - **On the phone**: installable from the browser.
 
 ### Architecture

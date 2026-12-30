@@ -54,7 +54,9 @@ Op café: vaak weinig licht, één hand vrij, rumoerig, vrienden kijken mee. Eé
 - De app kan niet zien of het echt één slok was.
 - Draait in Docker op de eigen Ubuntu-server van de gebruiker, achter een Cloudflare-tunnel.
 - Een speler kan zijn ID vervangen. Wie het oude heeft, kan hem dan niet meer toevoegen. Hij kan ook uitloggen op al zijn toestellen.
-- Nog open: wachtwoord vergeten, en zelf een foto, split of account wissen.
+- Een speler kan zijn eigen splits, glazen, profielfoto en account wissen. *(aanname)* Wie een glas toevoegde, kan het wissen. Scores van anderen op dat glas blijven staan. Een account wissen vraagt het wachtwoord, en neemt ook de splits mee in groepen die je verlaten hebt.
+- *(aanname)* Een groep verdwijnt met alles erin als het laatste lid vertrekt.
+- Nog open: wachtwoord vergeten. Wie het kwijt is, kan ook zijn account niet zelf wissen.
 
 ## Brand Commitments
 

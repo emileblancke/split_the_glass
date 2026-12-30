@@ -100,6 +100,7 @@ Kaarten en foto's 16px, knoppen en velden 12px, kleine foto's 8px. Profielfoto's
 - **Kaart** (`components/Card.tsx`): kop met titel, eventueel een foto van het glas, daaronder rijen met een dunne lijn ertussen.
 - **Rij** (`.row`): profielfoto, initialen of glas links, naam met een grijze regel eronder, score rechts. Een pijltje als je kunt doortikken.
 - **Bevestiging in een rij** (`.confirm`): de vraag met de naam bovenaan, de knoppen eronder.
+- **Vraag vooraf** (`components/Confirm.tsx`): een stille knop opent een kaart met de vraag, wat er verdwijnt, en twee knoppen. Links blijft alles staan, rechts staat de rode knop. De kaart schuift vanzelf in beeld.
 - **Segmentknop** (`.segments`): wisselt tussen de vier onderdelen van een groep.
 - **Foto met lijnen** (`components/PhotoLines.tsx`): amber is de split-lijn, wit is het bier, gestreept zijn rand en bodem. Amber en wit hebben een dun donker randje (`--line-edge`), anders vallen ze weg op bier en schuim. Alleen de greep sleept, zodat je over de foto kunt scrollen.
 - **Camera** (`camera/Camera.tsx`): de rand is rood of groen, met altijd een korte aanwijzing erbij. Houd je de gsm scheef, dan kan je geen foto nemen. Vraagt de telefoon toestemming voor de sensor, dan komt eerst de knop "Waterpas aanzetten". Pas daarna kan je een foto nemen. Wie weigert, speelt verder op het beeld alleen.
